@@ -3,7 +3,8 @@ class RhythmDefenseScene extends Phaser.Scene {
 
   preload() {
     const pablo = 'sprites/new_pablo/PNG/PNG%20Sequences/';
-    this.load.audio('rhythm-defense-song', 'music/Ahi_Viene_Yeshua_En_Vivo_-_Emi_Valenzuela_ArtesanosdeAdoracion.mp3');
+    this.load.audio('ahi-viene-yeshua-audio', 'music/Ahi_Viene_Yeshua_En_Vivo_-_Emi_Valenzuela_ArtesanosdeAdoracion.mp3');
+    this.load.audio('praise-audio', 'music/Praise (feat. Brandon Lake, Chris Brown & Chandler Moore) _ Elevation Worship.mp3');
     this.load.image('rd-bg-sky', 'sprites/shield-rythm/background/1.png');
     this.load.image('rd-bg-ground', 'sprites/shield-rythm/background/2.png');
     this.load.image('rd-bg-platform', 'sprites/shield-rythm/background/3.png');
@@ -28,8 +29,24 @@ class RhythmDefenseScene extends Phaser.Scene {
   }
 
   create() {
-    this._config = { bpm: 148, songOffset: 0.118, calibrationOffset: 0, beatsPerMeasure: 4, audioStart: 115, duration: 60, approach: 2.5, perfect: 0.080, good: 0.150, okay: 0.200, shieldStreak: 3, maxHealth: 140 };
-    this._beatDuration = 60 / this._config.bpm;
+    // Each song owns its timing data. Keep offsets independent from the shared
+    // gameplay values so notes and attacks always use the audio as their clock.
+    this._songConfigs = {
+      yeshua: {
+        key: 'yeshua', title: 'AHÍ VIENE YESHUA', artist: 'Emi Valenzuela · Artesanos de Adoración',
+        audioKey: 'ahi-viene-yeshua-audio', bpm: 148, songOffset: 0.118, calibrationOffset: 0,
+        beatsPerMeasure: 4, audioStart: 115, duration: 60,
+        patterns: [[0, 1, 2, 3], [0, 1, 2.5, 3], [0, 0.5, 2, 3], [0, 1.5, 2, 3]],
+      },
+      praise: {
+        key: 'praise', title: 'PRAISE', artist: 'Elevation Worship · Brandon Lake · Chris Brown · Chandler Moore',
+        audioKey: 'praise-audio', bpm: 127, songOffset: 1.380, calibrationOffset: 0,
+        beatsPerMeasure: 4, audioStart: 8, duration: 60,
+        patterns: [[0, 1, 2, 3], [0, 1.5, 2, 3], [0, 1, 2.5, 3], [0, 0.5, 2, 3]],
+      },
+    };
+    this._selectedSongKey = 'yeshua';
+    this._selectSong(this._selectedSongKey);
     this._state = 'intro'; this._health = this._config.maxHealth; this._streak = 0; this._protected = false; this._debug = false;
     this._lanes = ['LEFT', 'UP', 'DOWN', 'RIGHT']; this._laneX = { LEFT: 260, UP: 350, DOWN: 450, RIGHT: 540 }; this._arrowFrame = { LEFT: 0, UP: 1, RIGHT: 2, DOWN: 3 }; this._hitY = 180;
     this._registerAnimations(); this._buildScene(); this._buildIntro(); this._buildEscape(); this._bindInput();
@@ -61,6 +78,7 @@ class RhythmDefenseScene extends Phaser.Scene {
     shade.setDepth(1);
     this._lanesGfx = this.add.graphics().setDepth(2); this._beatGfx = this.add.graphics().setDepth(3); this._drawLanes();
     this._pablo = this.add.sprite(400, 288, 'rd-pablo-idle-000').setScale(0.15).setDepth(8).play('rd-pablo-idle');
+    this._pabloBaseY = this._pablo.y;
     this._pabloFacing = 1; // right: the book emerges on the side Pablo is facing
     this._pablo.setFlipX(false);
     this._shieldGfx = this.add.graphics().setDepth(7);
@@ -98,14 +116,46 @@ class RhythmDefenseScene extends Phaser.Scene {
   _buildIntro() {
     const c = this.add.container(0, 0).setDepth(40);
     c.add(this.add.graphics().fillStyle(0x000000, 0.74).fillRect(0, 0, 800, 600));
-    c.add(this.add.graphics().fillStyle(0x0b1028, 1).fillRoundedRect(150, 150, 500, 285, 16).lineStyle(1, 0x687bc0, 1).strokeRoundedRect(150, 150, 500, 285, 16));
-    c.add(this.add.text(400, 194, 'RITMO Y DEFENSA', { fontSize: '24px', fontFamily: 'Georgia, serif', fontStyle: 'bold', color: '#e7cf78', letterSpacing: 2 }).setOrigin(0.5));
-    c.add(this.add.text(400, 254, 'Sigue las flechas al ritmo de la canción.\nTres aciertos seguidos activan el escudo.', { fontSize: '15px', fontFamily: 'Georgia, serif', color: '#b7c2df', align: 'center', lineSpacing: 7 }).setOrigin(0.5));
-    c.add(this.add.text(400, 313, 'Sobrevive 60 segundos.', { fontSize: '14px', fontFamily: 'Georgia, serif', color: '#8fcf9c', fontStyle: 'italic' }).setOrigin(0.5));
-    const bg = this.add.graphics().fillStyle(0x1d377d, 1).fillRoundedRect(275, 355, 250, 46, 9).lineStyle(1, 0x7294ee, 1).strokeRoundedRect(275, 355, 250, 46, 9); c.add(bg);
-    c.add(this.add.text(400, 378, 'COMENZAR  →', { fontSize: '15px', fontFamily: 'Georgia, serif', color: '#e5edff', fontStyle: 'bold' }).setOrigin(0.5));
-    const z = this.add.zone(400, 378, 250, 46).setInteractive({ useHandCursor: true }).setDepth(42);
-    z.on('pointerdown', () => { c.destroy(); z.destroy(); this._startRound(); });
+    c.add(this.add.graphics().fillStyle(0x0b1028, 1).fillRoundedRect(110, 106, 580, 390, 16).lineStyle(1, 0x687bc0, 1).strokeRoundedRect(110, 106, 580, 390, 16));
+    c.add(this.add.text(400, 145, 'RITMO Y DEFENSA', { fontSize: '24px', fontFamily: 'Georgia, serif', fontStyle: 'bold', color: '#e7cf78', letterSpacing: 2 }).setOrigin(0.5));
+    c.add(this.add.text(400, 184, 'Escoge una canción y sigue sus beats.\nTres aciertos seguidos activan el escudo.', { fontSize: '15px', fontFamily: 'Georgia, serif', color: '#b7c2df', align: 'center', lineSpacing: 7 }).setOrigin(0.5));
+    this._introButtons = [];
+    this._addSongChoice(c, 250, 'yeshua');
+    this._addSongChoice(c, 550, 'praise');
+    c.add(this.add.text(400, 397, 'Sobrevive 60 segundos.', { fontSize: '14px', fontFamily: 'Georgia, serif', color: '#8fcf9c', fontStyle: 'italic' }).setOrigin(0.5));
+    const bg = this.add.graphics().fillStyle(0x1d377d, 1).fillRoundedRect(275, 425, 250, 46, 9).lineStyle(1, 0x7294ee, 1).strokeRoundedRect(275, 425, 250, 46, 9); c.add(bg);
+    c.add(this.add.text(400, 448, 'COMENZAR  →', { fontSize: '15px', fontFamily: 'Georgia, serif', color: '#e5edff', fontStyle: 'bold' }).setOrigin(0.5));
+    const z = this.add.zone(400, 448, 250, 46).setInteractive({ useHandCursor: true }).setDepth(42);
+    z.on('pointerdown', () => { c.destroy(); z.destroy(); this._introButtons.forEach(button => button.zone.destroy()); this._introButtons = []; this._startRound(); });
+    this._refreshSongChoices();
+  }
+
+  _addSongChoice(container, x, key) {
+    const song = this._songConfigs[key];
+    const bg = this.add.graphics();
+    const title = this.add.text(x, 258, song.title, { fontSize: '14px', fontFamily: 'Georgia, serif', fontStyle: 'bold', color: '#e5edff', align: 'center', wordWrap: { width: 260 } }).setOrigin(0.5);
+    const artist = this.add.text(x, 304, song.artist, { fontSize: '10px', fontFamily: 'Georgia, serif', color: '#b7c2df', align: 'center', wordWrap: { width: 255 }, lineSpacing: 3 }).setOrigin(0.5);
+    const tempo = this.add.text(x, 346, `${song.bpm} BPM · 4/4`, { fontSize: '11px', fontFamily: 'Georgia, serif', color: '#8fcf9c' }).setOrigin(0.5);
+    container.add([bg, title, artist, tempo]);
+    const zone = this.add.zone(x, 300, 270, 142).setDepth(42).setInteractive({ useHandCursor: true });
+    zone.on('pointerdown', () => { this._selectSong(key); this._refreshSongChoices(); });
+    this._introButtons.push({ key, bg, title, artist, tempo, zone, x });
+  }
+
+  _refreshSongChoices() {
+    (this._introButtons || []).forEach(button => {
+      const selected = button.key === this._selectedSongKey;
+      button.bg.clear().fillStyle(selected ? 0x1d377d : 0x111936, selected ? 1 : 0.88)
+        .fillRoundedRect(button.x - 135, 226, 270, 142, 10)
+        .lineStyle(selected ? 2 : 1, selected ? 0x86a8ff : 0x44568f, 1).strokeRoundedRect(button.x - 135, 226, 270, 142, 10);
+      button.title.setColor(selected ? '#fff0a7' : '#e5edff');
+    });
+  }
+
+  _selectSong(key) {
+    this._selectedSongKey = key;
+    this._config = { ...this._songConfigs[key], approach: 2.5, perfect: 0.080, good: 0.150, okay: 0.200, shieldStreak: 3, maxHealth: 140 };
+    this._beatDuration = 60 / this._config.bpm;
   }
 
   _buildPanels() { this._endPanel = null; }
@@ -123,15 +173,21 @@ class RhythmDefenseScene extends Phaser.Scene {
     this.input.keyboard.on('keydown-UP', () => this._handleInput('UP'));
     this.input.keyboard.on('keydown-DOWN', () => this._handleInput('DOWN'));
     this.input.keyboard.on('keydown-RIGHT', () => this._handleInput('RIGHT'));
+    this.input.keyboard.on('keydown-A', () => this._handleInput('LEFT'));
+    this.input.keyboard.on('keydown-W', () => this._handleInput('UP'));
+    this.input.keyboard.on('keydown-S', () => this._handleInput('DOWN'));
+    this.input.keyboard.on('keydown-D', () => this._handleInput('RIGHT'));
     this.input.keyboard.on('keydown-F3', () => { this._debug = !this._debug; this._debugText.setVisible(this._debug); });
   }
 
   _startRound() {
     if (window.gameMusic) window.gameMusic.pause();
     this._clearRoundObjects();
+    if (this._praiseTween) this._praiseTween.stop();
+    this._praiseTween = null; this._pablo.setY(this._pabloBaseY).setScale(0.15);
     this._state = 'playing'; this._health = this._config.maxHealth; this._streak = 0; this._protected = false; this._bibleShown = false;
     this._notes = this._buildBeatmap(); this._attacks = this._buildAttacks();
-    this._song = this.sound.add('rhythm-defense-song', { volume: typeof window.gameMusicVolume === 'number' ? window.gameMusicVolume : 0.32 });
+    this._song = this.sound.add(this._config.audioKey, { volume: typeof window.gameMusicVolume === 'number' ? window.gameMusicVolume : 0.32 });
     window.activeRhythmMusic = this._song;
     this._song.play({ seek: this._config.audioStart });
     this._refreshHud(); this._setShield(false);
@@ -146,22 +202,19 @@ class RhythmDefenseScene extends Phaser.Scene {
 
   _buildBeatmap() {
     const result = [], lanes = ['LEFT', 'UP', 'RIGHT', 'DOWN'];
-    const rhythmicPhrases = [
-      [0, 1, 3],
-      [0, 2, 3],
-      [0, 1, 2],
-      [0, 2, 3],
-    ];
     const firstBeat = Math.ceil((this._config.audioStart - this._config.songOffset) / this._beatDuration) + 8;
     const lastBeat = Math.floor((this._config.audioStart + this._config.duration - this._config.songOffset) / this._beatDuration);
     let previousLane = null;
     for (let measure = firstBeat; measure < lastBeat; measure += this._config.beatsPerMeasure) {
-      const phrase = Phaser.Utils.Array.GetRandom(rhythmicPhrases);
+      const progress = (measure - firstBeat) / (lastBeat - firstBeat);
+      const basePhrase = this._config.patterns[Math.floor((measure - firstBeat) / this._config.beatsPerMeasure) % this._config.patterns.length];
+      // The closing third adds off-beat inputs, making the climax feel more urgent.
+      const phrase = progress >= 0.66 ? [...basePhrase, 3.5].sort((a, b) => a - b) : basePhrase;
       phrase.forEach(offset => {
         const beat = measure + offset;
         if (beat >= lastBeat) return;
-        const available = lanes.filter(lane => lane !== previousLane);
-        const lane = Phaser.Utils.Array.GetRandom(available);
+        let lane = lanes[(Math.floor(beat * 2) + Math.floor(measure / this._config.beatsPerMeasure)) % lanes.length];
+        if (lane === previousLane) lane = lanes[(lanes.indexOf(lane) + 1) % lanes.length];
         result.push({ beat, lane, hit: false, missed: false, view: null });
         previousLane = lane;
       });
@@ -177,11 +230,21 @@ class RhythmDefenseScene extends Phaser.Scene {
       { x: 745, y: 300, direction: 'right' },
     ];
     let index = 0;
-    const firstImpactBeat = Math.ceil((this._config.audioStart - this._config.songOffset) / this._beatDuration) + 24;
+    // A new threat roughly every two measures keeps the defense pressure high
+    // while every impact remains locked to the shared musical grid.
+    const firstImpactBeat = Math.ceil((this._config.audioStart - this._config.songOffset) / this._beatDuration) + 16;
     const lastImpactBeat = Math.floor((this._config.audioStart + this._config.duration - this._config.songOffset) / this._beatDuration);
-    for (let impactBeat = firstImpactBeat; impactBeat < lastImpactBeat; impactBeat += 18) {
+    for (let impactBeat = firstImpactBeat; impactBeat < lastImpactBeat;) {
+      const progress = (impactBeat - firstImpactBeat) / (lastImpactBeat - firstImpactBeat);
       const origin = origins[index++ % origins.length];
-      attacks.push({ impactBeat, approachBeats: 7, damage: 15, type: impactBeat % 36 === 0 ? 'spell' : 'blow', sprite: null, impacted: false, origin });
+      attacks.push({
+        impactBeat,
+        approachBeats: progress >= 0.75 ? 5 : 6,
+        damage: progress >= 0.75 ? 20 : 15,
+        type: impactBeat % 32 === 0 ? 'spell' : 'blow', sprite: null, impacted: false, origin,
+      });
+      // Enemies close in progressively faster in the second half and climax.
+      impactBeat += progress >= 0.75 ? 4 : progress >= 0.5 ? 6 : 8;
     }
     return attacks;
   }
@@ -223,11 +286,40 @@ class RhythmDefenseScene extends Phaser.Scene {
   _breakStreak(result) { if (this._streak || this._protected) this._showFeedback(result, '#ef7777'); this._lastInput = result; this._streak = 0; this._setShield(false); }
 
   _setShield(on) {
+    const activating = on && !this._protected;
     this._protected = on; this._shieldGfx.clear();
     if (on) {
       this._pablo.setTint(0x79bfff);
       this._shieldGfx.lineStyle(3, 0x68c8ff, 0.8).strokeCircle(this._pablo.x, this._pablo.y - 12, 68);
-    } else this._pablo.clearTint();
+      if (activating) this._celebrateShield();
+    } else {
+      this._pablo.clearTint();
+      if (this._praiseTween) {
+        this._praiseTween.stop(); this._praiseTween = null;
+        this._pablo.setY(this._pabloBaseY).setScale(0.15);
+      }
+    }
+  }
+
+  _celebrateShield() {
+    if (this._state !== 'playing') return;
+    if (this._praiseTween) this._praiseTween.stop();
+    this._pablo.setY(this._pabloBaseY);
+    this._praiseTween = this.tweens.add({
+      targets: this._pablo,
+      y: this._pabloBaseY - 30,
+      scaleX: 0.17,
+      scaleY: 0.17,
+      duration: 180,
+      ease: 'Quad.out',
+      yoyo: true,
+      repeat: 1,
+      onComplete: () => {
+        this._pablo.setY(this._pabloBaseY).setScale(0.15);
+        this._praiseTween = null;
+      },
+    });
+    this._showFeedback('¡ALABANZA!', '#fff0a7');
   }
 
   _showBible() {

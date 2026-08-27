@@ -4,7 +4,7 @@ const GameData = {
     { id: 'luz',   ref: 'Salmos 119:105', scene: 'PathLightScene',    completed: false },
     { id: 'roca',  ref: 'Mateo 7:24–26', scene: 'PedroBalanceScene', completed: false },
     { id: 'armadura', ref: 'Efesios 6:11–13', scene: 'RhythmDefenseScene', completed: false },
-    { id: 'mini4', ref: 'Mateo 7:9',    scene: null,                 completed: false },
+    { id: 'oveja', ref: 'Mateo 18:12–14', scene: 'SearchSheepScene', completed: false },
     { id: 'mini5', ref: 'Mateo 7:10',   scene: null,                 completed: false },
     { id: 'mini6', ref: 'Mateo 7:11',   scene: null,                 completed: false },
   ],

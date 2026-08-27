@@ -1,0 +1,30 @@
+Juego 1 Salmos 119:105
+
+Una un camino que cambia de dirección por el cuál se puede caer el personaje si no sigue la dirección de la plataforma. La cámara está top down. Y al iniciar se alumbra el camino por 2-3 segundos y se apaga la luz, solo se ve el personaje. El jugador intenta llegar al final, si se cae vuelve al inicio y la luz vuelve a alumbrar. El objetivo es llegar a un sprite de Dios, tal vez como una nube brillante. Al terminar, el nivel sale completado y se marca en la pantalla principal como minijuego completado con un overlay verde.
+
+
+Juego 2 Mateo 6:25–34 — Aves y lirios
+
+El objetivo del juego es alimentar y pintar la mayor cantidad de aves y flores en un tiempo establecido 45 segundos, el mínimo para ganar son 30 aves y 35 flores. 
+
+Un juego de point and click en el que se tenga que alimentar aves que pasan volando por la pantalla, cada vez pasan más aves a un incremento del 1.2 por segundo. Y las flores van creciendo, es decir sale de la tierra y si no se pintan en pocos segundos se vuelve a meter. También salen a un ratio de 1.3 segundos.
+
+Juego 3 Efesios 6:11-13 - Ponerse la armadura de Dios
+
+El objetivo del juego es 
+
+Juego 4 Mateo 18:12–14: “La oveja perdida”
+
+Platformer de buscar la oveja basico. Usar sprites de Ardi.
+
+Platformer en el que el pastor debe de buscar una oveja, tiene un rebaño y le falta una, así que usando un personaje de pastor debe de ir buscandolo esquivando enemigos, y llegar al final. Quiero que con los tilemaps haga un mapa de dificultad media. En la que los enemigos puedan hacer daño. El jugador puede saltar, el sprite sheet solo tiene caminado no tiene para saltar, por lo que para saltar se debe de encoger y estirar el personaje para hacer el efecto. 
+
+Juego 5 Mateo 7:24-26: "Pedro Sobre La roca"
+
+
+Juego 6 Hebreos 12:1-2: "Correr la buena carrera"
+
+El objetivo de este juego es llegar al final de una carrera en la que nuestro asset principal "Pedro" correra hasta el final evitando obstaculos. Se generar proceduralmente la carrera con assets asignados para ella. 
+
+
+

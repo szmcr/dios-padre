@@ -165,7 +165,7 @@ class PedroBalanceScene extends Phaser.Scene {
       letterSpacing: 2,
     }).setOrigin(0.5);
 
-    this.add.text(W / 2, 42, '◄ A / D ►', {
+    this.add.text(W / 2, 42, '◄ ← / A / W       D / S / → ►', {
       fontSize: '13px',
       fontFamily: 'Georgia, serif',
       color: '#484068',
@@ -339,7 +339,9 @@ class PedroBalanceScene extends Phaser.Scene {
   _setupInput() {
     this._cursors = this.input.keyboard.createCursorKeys();
     this._keys    = this.input.keyboard.addKeys({
+      W: Phaser.Input.Keyboard.KeyCodes.W,
       A: Phaser.Input.Keyboard.KeyCodes.A,
+      S: Phaser.Input.Keyboard.KeyCodes.S,
       D: Phaser.Input.Keyboard.KeyCodes.D,
     });
   }
@@ -358,8 +360,8 @@ class PedroBalanceScene extends Phaser.Scene {
     if (this._state !== 'playing') return;
 
     const dt   = delta / 1000;
-    const left  = this._cursors.left.isDown  || this._keys.A.isDown;
-    const right = this._cursors.right.isDown || this._keys.D.isDown;
+    const left  = this._cursors.left.isDown  || this._keys.A.isDown || this._keys.W.isDown;
+    const right = this._cursors.right.isDown || this._keys.D.isDown || this._keys.S.isDown;
 
     // Player correction
     if (left)  this._vel -= 3.2 * dt;
