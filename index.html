@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>La Transfiguración</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #000; display: flex; justify-content: center; align-items: center; min-height: 100vh; overflow: hidden; }
+    canvas { display: block; }
+    #music-control {
+      position: fixed; top: 14px; right: 14px; z-index: 10;
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 10px; border: 1px solid rgba(130, 145, 210, 0.55);
+      border-radius: 8px; background: rgba(5, 8, 24, 0.82);
+      color: #c8d0f0; font: 12px Georgia, serif;
+    }
+    #music-volume { width: 92px; accent-color: #d7bd62; }
+    #music-toggle { border: 0; border-radius: 4px; padding: 3px 6px; background: #293b77; color: #e0e7ff; font: 11px Georgia, serif; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <label id="music-control" for="music-volume">
+    <button id="music-toggle" type="button">▶ Activar</button>
+    Música
+    <input id="music-volume" type="range" min="0" max="1" step="0.01" value="0.32" aria-label="Volumen de la música">
+  </label>
+  <audio id="game-music" src="music/game-base-soundtrack.mp3" loop autoplay preload="auto"></audio>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+  <script src="js/GameData.js"></script>
+  <script src="js/scenes/StartScene.js"></script>
+  <script src="js/scenes/MenuScene.js"></script>
+  <script src="js/scenes/PedroBalanceScene.js"></script>
+  <script src="js/scenes/PathLightScene.js"></script>
+  <script src="js/scenes/RhythmDefenseScene.js"></script>
+  <script src="js/scenes/VerificationScene.js"></script>
+  <script src="js/scenes/ResultScene.js"></script>
+  <script src="js/main.js"></script>
+  <script>
+    window.gameMusicVolume = 0.32;
+    window.gameMusic = document.getElementById('game-music');
+    const musicToggle = document.getElementById('music-toggle');
+    window.gameMusic.volume = window.gameMusicVolume;
+    window.startGameMusic = () => {
+      window.gameMusic.play().then(() => { musicToggle.textContent = '♫ Sonando'; }).catch(() => { musicToggle.textContent = '▶ Activar'; });
+    };
+    window.startGameMusic();
+    musicToggle.addEventListener('click', window.startGameMusic);
+    document.getElementById('music-volume').addEventListener('input', (event) => {
+      window.gameMusicVolume = Number(event.target.value);
+      window.gameMusic.volume = window.gameMusicVolume;
+      if (window.activeRhythmMusic) window.activeRhythmMusic.setVolume(window.gameMusicVolume);
+    });
+  </script>
+</body>
+</html>

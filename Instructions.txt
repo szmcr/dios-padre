@@ -1,0 +1,266 @@
+1. Pantalla de introducción
+
+Al iniciar la estación debe mostrarse:
+
+Título
+
+LA ESTACIÓN DEL PADRE
+
+Referencia principal
+
+Mateo 7:7–11
+
+Texto
+
+“Pedid, buscad y llamad.
+Explora las Escrituras y completa cada desafío.”
+
+Botón
+
+ENTRAR
+
+Al presionarlo, se accede al menú principal.
+
+2. Menú principal
+
+El menú debe ser la pantalla central de toda la estación.
+
+Debe mostrar el título:
+
+Mateo 7:7–11
+
+Y debajo una frase breve:
+
+Completa todos los desafíos para desbloquear la verificación final.
+
+Debajo deben aparecer las tarjetas de los minijuegos.
+
+Por ahora no importa cuáles serán los versículos definitivos. Se pueden mostrar como placeholders:
+
+Versículo 1
+Versículo 2
+Versículo 3
+Versículo 4
+Versículo 5
+Versículo 6
+
+Cada tarjeta debe funcionar como botón para entrar a su minijuego.
+
+3. Cada tarjeta representa un versículo
+
+Cada tarjeta debe mostrar al menos:
+
+Referencia bíblica
+
+Por ejemplo:
+
+Mateo 6:26
+
+Y una pequeña etiqueta:
+
+Desafío
+
+No debe mostrar todavía cuál es la enseñanza o característica del Padre que descubrirán en ese juego.
+
+La idea es que inicialmente vean algo como:
+
+Mateo 6:26
+DESAFÍO
+
+y entren sin saber exactamente qué encontrarán.
+
+4. Estados de las tarjetas
+
+Cada minijuego puede estar en dos estados.
+
+Pendiente
+
+Antes de completarlo:
+
+○ PENDIENTE
+
+La tarjeta se puede seleccionar normalmente.
+
+Completado
+
+Cuando el jugador supera el minijuego y vuelve al menú:
+
+✓ COMPLETADO
+
+La tarjeta debe cambiar visualmente para que sea muy evidente que ese desafío ya está terminado.
+
+También puede aparecer un check grande.
+
+Ejemplo:
+
+✓ Mateo 6:26
+COMPLETADO
+
+5. Regresar al menú
+
+Cuando un jugador complete un minijuego, debe aparecer una pantalla sencilla:
+
+DESAFÍO COMPLETADO
+
+Botón:
+
+VOLVER A LA ESTACIÓN
+
+Al presionarlo, regresa al menú principal.
+
+El desafío correspondiente queda permanentemente marcado como completado durante esa partida.
+
+6. Los desafíos se pueden completar en cualquier orden
+
+No deben estar bloqueados unos detrás de otros.
+
+Los jugadores pueden decidir:
+
+“Hagamos primero este.”
+
+y después elegir cualquier otro.
+
+Esto hace que el menú se sienta más como una estación de exploración.
+
+7. Indicador de progreso
+
+En el menú debe existir un indicador visible:
+
+PROGRESO
+
+Por ejemplo:
+
+2 / 5 DESAFÍOS COMPLETADOS
+
+o visualmente:
+
+● ● ○ ○ ○
+
+Debe actualizarse automáticamente cada vez que terminan un minijuego.
+
+8. Botón de verificación final
+
+En la parte inferior del menú debe existir:
+
+VERIFICACIÓN FINAL
+
+Inicialmente debe estar bloqueado.
+
+Texto:
+
+🔒 Completa todos los desafíos.
+
+Mientras exista al menos un minijuego pendiente, no se puede acceder.
+
+9. Desbloqueo de la verificación
+
+Cuando todos los minijuegos estén completados:
+
+6 / 6 DESAFÍOS COMPLETADOS
+
+El botón cambia a:
+
+VERIFICACIÓN FINAL DESBLOQUEADA
+[ CONTINUAR ]
+
+Puede aparecer una pequeña animación o efecto para indicar que la estación está completa.
+
+10. Transición a las preguntas
+
+Al presionar CONTINUAR, debe desaparecer el menú y aparecer:
+
+VERIFICACIÓN DE IDENTIDAD
+
+Texto:
+
+Has completado todos los desafíos.
+
+Ahora demuestra que entendiste a quién apuntaban las pistas.
+
+Debajo:
+
+Referencia principal: Mateo 7:7–11
+
+Botón:
+
+INICIAR VERIFICACIÓN
+11. Preguntas finales
+
+Esta sección utilizará preguntas basadas principalmente en Mateo 7:7–11.
+
+Las preguntas específicas se definirán después.
+
+El comportamiento debe ser:
+
+mostrar una pregunta;
+mostrar varias respuestas;
+si responden correctamente, completar la estación;
+si responden incorrectamente, mostrar otra pregunta diferente;
+permitir seguir intentando hasta acertar.
+
+No debe revelarse la respuesta correcta cuando fallen.
+
+Mensaje de error:
+
+EVIDENCIA INCORRECTA
+
+Revisa el pasaje. Se requiere una nueva evidencia.
+
+Y automáticamente aparecerá otra pregunta.
+
+12. Revelación final
+
+Cuando respondan correctamente:
+
+EVIDENCIA ACEPTADA
+
+Después puede mostrarse una pequeña secuencia:
+
+Identificando…
+
+Verificando…
+
+Fragmento encontrado…
+
+Y finalmente:
+
+PADRE
+FRAGMENTO: 4
+
+Texto:
+
+Guarda este número. Forma parte del código final.
+
+Esta debe ser la primera vez en toda la estación que se muestra explícitamente que la respuesta es PADRE = 4.
+
+13. Estado del juego
+
+Durante una misma partida, la aplicación debe recordar:
+
+qué minijuegos están completados;
+cuántos faltan;
+si la verificación final está desbloqueada;
+si la estación ya fue completada.
+
+Si regresan del minijuego al menú, no se debe perder el progreso.
+
+14. Reiniciar estación
+
+Debe existir un botón discreto para los líderes:
+
+REINICIAR ESTACIÓN
+
+Al utilizarlo debe:
+
+marcar todos los desafíos como pendientes;
+poner el progreso nuevamente en 0;
+bloquear la verificación final;
+ocultar nuevamente PADRE;
+ocultar el número 4;
+regresar a la pantalla inicial.
+
+Idealmente debe pedir una confirmación antes:
+
+¿Reiniciar la estación para el próximo grupo?
+
+CANCELAR / REINICIAR
