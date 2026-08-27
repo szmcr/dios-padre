@@ -1,24 +1,63 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>La Transfiguración</title>
+  <title>Dios Padre</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { background: #000; display: flex; justify-content: center; align-items: center; min-height: 100vh; overflow: hidden; }
-    canvas { display: block; }
-    #music-control {
-      position: fixed; top: 14px; right: 14px; z-index: 10;
-      display: flex; align-items: center; gap: 8px;
-      padding: 7px 10px; border: 1px solid rgba(130, 145, 210, 0.55);
-      border-radius: 8px; background: rgba(5, 8, 24, 0.82);
-      color: #c8d0f0; font: 12px Georgia, serif;
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
     }
-    #music-volume { width: 92px; accent-color: #d7bd62; }
-    #music-toggle { border: 0; border-radius: 4px; padding: 3px 6px; background: #293b77; color: #e0e7ff; font: 11px Georgia, serif; cursor: pointer; }
+
+    body {
+      background: #000;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    #music-control {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border: 1px solid rgba(130, 145, 210, 0.55);
+      border-radius: 8px;
+      background: rgba(5, 8, 24, 0.82);
+      color: #c8d0f0;
+      font: 12px Georgia, serif;
+    }
+
+    #music-volume {
+      width: 92px;
+      accent-color: #d7bd62;
+    }
+
+    #music-toggle {
+      border: 0;
+      border-radius: 4px;
+      padding: 3px 6px;
+      background: #293b77;
+      color: #e0e7ff;
+      font: 11px Georgia, serif;
+      cursor: pointer;
+    }
   </style>
 </head>
+
 <body>
   <label id="music-control" for="music-volume">
     <button id="music-toggle" type="button">▶ Activar</button>
@@ -53,4 +92,5 @@
     });
   </script>
 </body>
+
 </html>
