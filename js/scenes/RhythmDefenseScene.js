@@ -7,7 +7,8 @@ class RhythmDefenseScene extends Phaser.Scene {
     this.load.image('rd-bg-sky', 'sprites/shield-rythm/background/1.png');
     this.load.image('rd-bg-ground', 'sprites/shield-rythm/background/2.png');
     this.load.image('rd-bg-platform', 'sprites/shield-rythm/background/3.png');
-    this.load.image('rd-bible', 'sprites/shield-rythm/bible.png');
+    this.load.image('rd-bible', 'sprites/shield-rythm/book-hd.png');
+    this.load.spritesheet('rd-arrows', 'sprites/shield-rythm/arrows-hd.png', { frameWidth: 130, frameHeight: 130 });
     for (let i = 0; i < 18; i++) {
       const n = String(i).padStart(3, '0');
       this.load.image(`rd-pablo-idle-${n}`, `${pablo}Idle/0_Valkyrie_Idle_${n}.png`);
@@ -27,10 +28,10 @@ class RhythmDefenseScene extends Phaser.Scene {
   }
 
   create() {
-    this._config = { bpm: 148, songOffset: 0.118, calibrationOffset: 0, beatsPerMeasure: 4, duration: 90, approach: 2.5, perfect: 0.060, good: 0.120, okay: 0.180, shieldStreak: 3, maxHealth: 140 };
+    this._config = { bpm: 148, songOffset: 0.118, calibrationOffset: 0, beatsPerMeasure: 4, audioStart: 115, duration: 60, approach: 2.5, perfect: 0.080, good: 0.150, okay: 0.200, shieldStreak: 3, maxHealth: 140 };
     this._beatDuration = 60 / this._config.bpm;
     this._state = 'intro'; this._health = this._config.maxHealth; this._streak = 0; this._protected = false; this._debug = false;
-    this._lanes = ['LEFT', 'UP', 'DOWN', 'RIGHT']; this._laneX = { LEFT: 185, UP: 315, DOWN: 445, RIGHT: 575 };
+    this._lanes = ['LEFT', 'UP', 'DOWN', 'RIGHT']; this._laneX = { LEFT: 260, UP: 350, DOWN: 450, RIGHT: 540 }; this._arrowFrame = { LEFT: 0, UP: 1, RIGHT: 2, DOWN: 3 }; this._hitY = 180;
     this._registerAnimations(); this._buildScene(); this._buildIntro(); this._buildEscape(); this._bindInput();
     this.cameras.main.fadeIn(350, 0, 0, 0);
   }
@@ -59,26 +60,30 @@ class RhythmDefenseScene extends Phaser.Scene {
     const shade = this.add.graphics().fillStyle(0x01030c, 0.56).fillRect(0, 0, 800, 600);
     shade.setDepth(1);
     this._lanesGfx = this.add.graphics().setDepth(2); this._beatGfx = this.add.graphics().setDepth(3); this._drawLanes();
-    this._pablo = this.add.sprite(400, 390, 'rd-pablo-idle-000').setScale(0.15).setDepth(8).play('rd-pablo-idle');
+    this._pablo = this.add.sprite(400, 288, 'rd-pablo-idle-000').setScale(0.15).setDepth(8).play('rd-pablo-idle');
+    this._pabloFacing = 1; // right: the book emerges on the side Pablo is facing
+    this._pablo.setFlipX(false);
     this._shieldGfx = this.add.graphics().setDepth(7);
-    this._bible = this.add.image(400, 475, 'rd-bible').setScale(0.13).setDepth(7).setAlpha(0);
+    this._bibleX = this._pablo.x + this._pabloFacing * 86;
+    this._bible = this.add.image(this._bibleX, 380, 'rd-bible').setScale(0.16).setDepth(7).setAlpha(0);
     this._bibleGlow = this.add.graphics().setDepth(6);
+    this._bibleGlow.fillStyle(0xffe687, 0.08).fillCircle(this._bibleX, 315, 62).fillStyle(0xfff5c0, 0.14).fillCircle(this._bibleX, 315, 38).setAlpha(0);
     this._feedback = this.add.text(400, 100, '', { fontSize: '20px', fontFamily: 'Georgia, serif', fontStyle: 'bold', color: '#f2d77d', stroke: '#080a16', strokeThickness: 4 }).setOrigin(0.5).setDepth(15);
     this._feedback.setAlpha(0);
     this._buildHud(); this._buildPanels();
   }
 
   _drawLanes() {
-    const g = this._lanesGfx, y1 = 122, y2 = 438, hitY = 430;
-    g.fillStyle(0x06102a, 0.68).fillRoundedRect(105, 105, 550, 350, 14);
+    const g = this._lanesGfx, y1 = 48, y2 = 205, hitY = this._hitY;
+    // FNF-inspired transparent lanes: only subtle guides and outlined receptors.
+    g.lineStyle(1, 0x9cbcff, 0.16).strokeRoundedRect(210, 38, 380, 178, 14);
     this._lanes.forEach(lane => {
       const x = this._laneX[lane];
-      g.lineStyle(1, 0x5a6d9b, 0.52).lineBetween(x, y1, x, y2);
-      g.fillStyle(0x17294f, 0.95).fillRoundedRect(x - 43, hitY - 25, 86, 50, 9);
-      g.lineStyle(2, 0x91a9e5, 0.9).strokeRoundedRect(x - 43, hitY - 25, 86, 50, 9);
+      g.lineStyle(1, 0x94b8ff, 0.22).lineBetween(x, y1, x, y2);
+      g.fillStyle(0x7998ef, 0.08).fillRoundedRect(x - 43, hitY - 25, 86, 50, 9);
+      g.lineStyle(2, 0xc2d6ff, 0.82).strokeRoundedRect(x - 43, hitY - 25, 86, 50, 9);
     });
-    const symbols = { LEFT: '←', UP: '↑', DOWN: '↓', RIGHT: '→' };
-    this._lanes.forEach(lane => this.add.text(this._laneX[lane], hitY, symbols[lane], { fontSize: '29px', color: '#c8d8ff', fontFamily: 'Georgia, serif' }).setOrigin(0.5).setDepth(4));
+    this._lanes.forEach(lane => this.add.sprite(this._laneX[lane], hitY, 'rd-arrows', this._arrowFrame[lane]).setScale(0.32).setDepth(4));
   }
 
   _buildHud() {
@@ -96,7 +101,7 @@ class RhythmDefenseScene extends Phaser.Scene {
     c.add(this.add.graphics().fillStyle(0x0b1028, 1).fillRoundedRect(150, 150, 500, 285, 16).lineStyle(1, 0x687bc0, 1).strokeRoundedRect(150, 150, 500, 285, 16));
     c.add(this.add.text(400, 194, 'RITMO Y DEFENSA', { fontSize: '24px', fontFamily: 'Georgia, serif', fontStyle: 'bold', color: '#e7cf78', letterSpacing: 2 }).setOrigin(0.5));
     c.add(this.add.text(400, 254, 'Sigue las flechas al ritmo de la canción.\nTres aciertos seguidos activan el escudo.', { fontSize: '15px', fontFamily: 'Georgia, serif', color: '#b7c2df', align: 'center', lineSpacing: 7 }).setOrigin(0.5));
-    c.add(this.add.text(400, 313, 'Sobrevive 90 segundos.', { fontSize: '14px', fontFamily: 'Georgia, serif', color: '#8fcf9c', fontStyle: 'italic' }).setOrigin(0.5));
+    c.add(this.add.text(400, 313, 'Sobrevive 60 segundos.', { fontSize: '14px', fontFamily: 'Georgia, serif', color: '#8fcf9c', fontStyle: 'italic' }).setOrigin(0.5));
     const bg = this.add.graphics().fillStyle(0x1d377d, 1).fillRoundedRect(275, 355, 250, 46, 9).lineStyle(1, 0x7294ee, 1).strokeRoundedRect(275, 355, 250, 46, 9); c.add(bg);
     c.add(this.add.text(400, 378, 'COMENZAR  →', { fontSize: '15px', fontFamily: 'Georgia, serif', color: '#e5edff', fontStyle: 'bold' }).setOrigin(0.5));
     const z = this.add.zone(400, 378, 250, 46).setInteractive({ useHandCursor: true }).setDepth(42);
@@ -128,7 +133,7 @@ class RhythmDefenseScene extends Phaser.Scene {
     this._notes = this._buildBeatmap(); this._attacks = this._buildAttacks();
     this._song = this.sound.add('rhythm-defense-song', { volume: typeof window.gameMusicVolume === 'number' ? window.gameMusicVolume : 0.32 });
     window.activeRhythmMusic = this._song;
-    this._song.play();
+    this._song.play({ seek: this._config.audioStart });
     this._refreshHud(); this._setShield(false);
   }
 
@@ -140,12 +145,26 @@ class RhythmDefenseScene extends Phaser.Scene {
   }
 
   _buildBeatmap() {
-    const result = [], pattern = ['LEFT', 'UP', 'RIGHT', 'DOWN'];
-    const lastBeat = Math.floor((this._config.duration - this._config.songOffset) / this._beatDuration);
-    for (let beat = 8; beat < lastBeat; beat += 2) {
-      const patternIndex = Math.floor((beat - 8) / 2) % pattern.length;
-      result.push({ beat, lane: pattern[patternIndex], hit: false, missed: false, view: null });
-      if (beat % 8 === 0) result.push({ beat: beat + 0.5, lane: pattern[(patternIndex + 2) % pattern.length], hit: false, missed: false, view: null });
+    const result = [], lanes = ['LEFT', 'UP', 'RIGHT', 'DOWN'];
+    const rhythmicPhrases = [
+      [0, 1, 3],
+      [0, 2, 3],
+      [0, 1, 2],
+      [0, 2, 3],
+    ];
+    const firstBeat = Math.ceil((this._config.audioStart - this._config.songOffset) / this._beatDuration) + 8;
+    const lastBeat = Math.floor((this._config.audioStart + this._config.duration - this._config.songOffset) / this._beatDuration);
+    let previousLane = null;
+    for (let measure = firstBeat; measure < lastBeat; measure += this._config.beatsPerMeasure) {
+      const phrase = Phaser.Utils.Array.GetRandom(rhythmicPhrases);
+      phrase.forEach(offset => {
+        const beat = measure + offset;
+        if (beat >= lastBeat) return;
+        const available = lanes.filter(lane => lane !== previousLane);
+        const lane = Phaser.Utils.Array.GetRandom(available);
+        result.push({ beat, lane, hit: false, missed: false, view: null });
+        previousLane = lane;
+      });
     }
     return result.sort((a, b) => a.beat - b.beat);
   }
@@ -158,7 +177,9 @@ class RhythmDefenseScene extends Phaser.Scene {
       { x: 745, y: 300, direction: 'right' },
     ];
     let index = 0;
-    for (let impactBeat = 30; impactBeat < 215; impactBeat += 18) {
+    const firstImpactBeat = Math.ceil((this._config.audioStart - this._config.songOffset) / this._beatDuration) + 24;
+    const lastImpactBeat = Math.floor((this._config.audioStart + this._config.duration - this._config.songOffset) / this._beatDuration);
+    for (let impactBeat = firstImpactBeat; impactBeat < lastImpactBeat; impactBeat += 18) {
       const origin = origins[index++ % origins.length];
       attacks.push({ impactBeat, approachBeats: 7, damage: 15, type: impactBeat % 36 === 0 ? 'spell' : 'blow', sprite: null, impacted: false, origin });
     }
@@ -172,15 +193,15 @@ class RhythmDefenseScene extends Phaser.Scene {
     if (this._state !== 'playing') return;
     const time = this._songTime();
     this._updateNotes(time); this._updateAttacks(time); this._refreshHud(); this._updateDebug(time);
-    if (time >= this._config.duration) this._win();
+    if (time >= this._config.audioStart + this._config.duration) this._win();
   }
 
   _updateNotes(time) {
     this._notes.forEach(note => {
       if (note.hit || note.missed) return;
       const expected = this._beatToTime(note.beat), until = expected - time;
-      if (until <= this._config.approach && !note.view) note.view = this.add.text(this._laneX[note.lane], 0, { LEFT: '←', UP: '↑', DOWN: '↓', RIGHT: '→' }[note.lane], { fontSize: '30px', fontFamily: 'Georgia, serif', color: '#ffe78c', stroke: '#362a12', strokeThickness: 3 }).setOrigin(0.5).setDepth(5);
-      if (note.view) note.view.setY(430 - Phaser.Math.Clamp(until / this._config.approach, 0, 1) * 305);
+      if (until <= this._config.approach && !note.view) note.view = this.add.sprite(this._laneX[note.lane], 0, 'rd-arrows', this._arrowFrame[note.lane]).setScale(0.34).setDepth(5);
+      if (note.view) note.view.setY(this._hitY - Phaser.Math.Clamp(until / this._config.approach, 0, 1) * 125);
       if (time > expected + this._config.okay) this._miss(note);
     });
   }
@@ -203,14 +224,20 @@ class RhythmDefenseScene extends Phaser.Scene {
 
   _setShield(on) {
     this._protected = on; this._shieldGfx.clear();
-    if (on) { this._pablo.setTint(0x79bfff); this._shieldGfx.lineStyle(3, 0x68c8ff, 0.8).strokeCircle(this._pablo.x, this._pablo.y - 12, 68); }
-    else this._pablo.clearTint();
+    if (on) {
+      this._pablo.setTint(0x79bfff);
+      this._shieldGfx.lineStyle(3, 0x68c8ff, 0.8).strokeCircle(this._pablo.x, this._pablo.y - 12, 68);
+    } else this._pablo.clearTint();
   }
 
   _showBible() {
-    this._bibleShown = true; this._bible.setAlpha(0).setY(500);
-    this.tweens.add({ targets: this._bible, alpha: 1, y: 465, duration: 550, ease: 'Back.easeOut' });
-    this.tweens.add({ targets: this._bible, scaleX: 0.145, scaleY: 0.145, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this._bibleShown = true;
+    this._bible.setAlpha(0).setY(380).setScale(0.16);
+    this._bibleGlow.setAlpha(0);
+    this.tweens.add({ targets: this._bible, alpha: 1, y: 315, scaleX: 0.24, scaleY: 0.24, duration: 620, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: this._bibleGlow, alpha: 1, duration: 350 });
+    this.cameras.main.flash(180, 255, 236, 150);
+    this.tweens.add({ targets: [this._bible, this._bibleGlow], alpha: 0.65, duration: 800, delay: 650, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 
   _updateAttacks(time) {
@@ -218,7 +245,12 @@ class RhythmDefenseScene extends Phaser.Scene {
       if (attack.impacted) return;
       const impact = this._beatToTime(attack.impactBeat), spawn = this._beatToTime(attack.impactBeat - attack.approachBeats);
       if (time < spawn) return;
-      if (!attack.sprite) attack.sprite = this.add.sprite(attack.origin.x, attack.origin.y, `rd-${attack.type}-1`).setDepth(6).setScale(0.16).play(`rd-${attack.type}`);
+      if (!attack.sprite) {
+        attack.sprite = this.add.sprite(attack.origin.x, attack.origin.y, `rd-${attack.type}-1`).setDepth(6).setScale(0.16);
+        // Side attacks hold a stable image while travelling, avoiding a visibly
+        // restarting loop. Top attacks keep their ambient smoke animation.
+        if (attack.origin.direction === 'top') attack.sprite.play(`rd-${attack.type}`);
+      }
       const p = Phaser.Math.Clamp((time - spawn) / (impact - spawn), 0, 1);
       const targetX = this._pablo.x, targetY = this._pablo.y - 10;
       const sway = Math.sin(p * Math.PI * 5) * 30;
@@ -242,7 +274,7 @@ class RhythmDefenseScene extends Phaser.Scene {
   _showFeedback(text, color) { this._feedback.setText(text).setColor(color).setAlpha(1).setScale(0.8); this.tweens.add({ targets: this._feedback, alpha: 0, scale: 1.15, duration: 420, ease: 'Quad.easeOut' }); }
 
   _refreshHud() {
-    this._timeText.setText(this._state === 'playing' ? `${Math.max(0, Math.ceil(this._config.duration - this._songTime()))} s` : '90 s');
+    this._timeText.setText(this._state === 'playing' ? `${Math.max(0, Math.ceil(this._config.audioStart + this._config.duration - this._songTime()))} s` : '60 s');
     this._streakText.setText(`RACHA ${this._streak} / ${this._config.shieldStreak}\n${this._protected ? 'ESCUDO ACTIVO' : 'VULNERABLE'}`).setColor(this._protected ? '#7ed7ff' : '#d8c36d');
     this._healthGfx.clear().fillStyle(0x120b15, 0.9).fillRoundedRect(20, 54, 185, 15, 7).fillStyle(this._health > 40 ? 0x55c877 : 0xd85a5a, 1).fillRoundedRect(22, 56, 181 * Math.max(0, this._health) / this._config.maxHealth, 11, 5);
     this._healthText.setText(`VIDA ${Math.max(0, this._health)} / ${this._config.maxHealth}`);
@@ -254,8 +286,8 @@ class RhythmDefenseScene extends Phaser.Scene {
     for (let beat = Math.floor((time - this._config.songOffset) / this._beatDuration) - 1; beat < Math.floor((time - this._config.songOffset) / this._beatDuration) + 8; beat++) {
       const until = this._beatToTime(beat) - time;
       if (until < -0.15 || until > this._config.approach) continue;
-      const y = 430 - Phaser.Math.Clamp(until / this._config.approach, 0, 1) * 305;
-      this._beatGfx.lineStyle(beat % this._config.beatsPerMeasure === 0 ? 2 : 1, beat % this._config.beatsPerMeasure === 0 ? 0x78e2cf : 0x5c86b4, 0.52).lineBetween(125, y, 635, y);
+      const y = this._hitY - Phaser.Math.Clamp(until / this._config.approach, 0, 1) * 125;
+      this._beatGfx.lineStyle(beat % this._config.beatsPerMeasure === 0 ? 2 : 1, beat % this._config.beatsPerMeasure === 0 ? 0x78e2cf : 0x5c86b4, 0.52).lineBetween(225, y, 575, y);
     }
     const next = this._notes.find(n => !n.hit && !n.missed);
     this._debugText.setText(`BPM: ${this._config.bpm}\nSong: ${time.toFixed(3)}s\nBeat: ${((time - this._config.songOffset) / this._beatDuration).toFixed(2)}\nRacha: ${this._streak} / ${this._config.shieldStreak}\nEscudo: ${this._protected ? 'ON' : 'OFF'}\nPróxima: ${next ? next.lane : '-'}\nEsperada: ${next ? this._beatToTime(next.beat).toFixed(3) : '-'}\nInput: ${this._lastInput || '-'}`);
