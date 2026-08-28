@@ -77,7 +77,16 @@ class SearchSheepScene extends Phaser.Scene {
     this.physics.add.collider(this._sheep, this._platforms);
     this._enemies.forEach(enemy => {
       this.physics.add.collider(enemy.sprite, this._platforms);
-      this.physics.add.overlap(this._player, enemy.sprite, () => this._takeDamage(enemy.sprite), null, this);
+      this.physics.add.overlap(this._player, enemy.sprite, () => {
+        if (enemy.dead) return;
+        const p = this._player;
+        if (p.body.velocity.y > 30 && p.body.bottom <= enemy.sprite.body.top + 22) {
+          this._killEnemy(enemy);
+          p.setVelocityY(-290);
+        } else {
+          this._takeDamage(enemy.sprite);
+        }
+      }, null, this);
     });
     this.physics.add.overlap(this._player, this._sheep, () => this._win(), null, this);
     this.physics.world.setBounds(0, 0, this._WORLD_W, 690); this.cameras.main.setBounds(0, 0, this._WORLD_W, 600);
@@ -322,6 +331,18 @@ class SearchSheepScene extends Phaser.Scene {
     this._projectiles.push(projectile);
   }
 
+  _killEnemy(enemy) {
+    enemy.dead = true;
+    enemy.sprite.setVelocity(0, 0);
+    enemy.sprite.body.enable = false;
+    this.tweens.add({
+      targets: enemy.sprite, y: enemy.sprite.y - 28, alpha: 0,
+      scaleY: 0.04, duration: 320, ease: 'Sine.out',
+      onComplete: () => { if (enemy.sprite.active) enemy.sprite.destroy(); }
+    });
+    this.cameras.main.flash(100, 255, 240, 120);
+  }
+
   _panel(title, body, color, label, action) {
     const c = this.add.container(0, 0).setScrollFactor(0).setDepth(50).setVisible(false);
     c.add(this.add.graphics().fillStyle(0x000000, 0.76).fillRect(0, 0, 800, 600));
@@ -360,10 +381,13 @@ class SearchSheepScene extends Phaser.Scene {
       else body.setAccelerationY(0);
     }
     if (body.blocked.down && (left || right)) p.play('ss-walk', true); else if (body.blocked.down) { p.stop(); p.setFrame(0); }
+    const camView = this.cameras.main.worldView;
     this._enemies.forEach(e => {
+      if (e.dead) return;
       if (e.sprite.x <= e.a) { e.sprite.setVelocityX(55); e.sprite.setFlipX(false); }
       if (e.sprite.x >= e.b) { e.sprite.setVelocityX(-55); e.sprite.setFlipX(true); }
-      const closeEnough = Math.abs(e.sprite.x - p.x) < 520 && Math.abs(e.sprite.y - p.y) < 210;
+      const inCamView = e.sprite.x >= camView.x - 80 && e.sprite.x <= camView.right + 80;
+      const closeEnough = inCamView && Math.abs(e.sprite.x - p.x) < 520 && Math.abs(e.sprite.y - p.y) < 210;
       if (closeEnough && this.time.now >= e.nextAttack) {
         this._launchAttack(e); e.nextAttack = this.time.now + Phaser.Math.Between(4200, 6500);
       }
