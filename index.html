@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dios Padre</title>
+  <link rel="icon" type="image/png" href="sprites/search-sheep/sheep.png">
   <style>
     * {
       margin: 0;
@@ -23,57 +24,110 @@
       display: block;
     }
 
-    #music-control {
+    #music-fab {
       position: fixed;
-      top: 14px;
-      right: 14px;
+      bottom: 16px;
+      right: 16px;
+      z-index: 10;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: rgba(5, 8, 24, 0.75);
+      border: 1px solid rgba(130, 145, 210, 0.35);
+      color: rgba(180, 190, 230, 0.55);
+      font-size: 15px;
+      line-height: 34px;
+      text-align: center;
+      cursor: pointer;
+      transition: color 0.2s, border-color 0.2s, background 0.2s;
+      user-select: none;
+    }
+
+    #music-fab:hover {
+      color: #c8d0f0;
+      border-color: rgba(130, 145, 210, 0.7);
+      background: rgba(5, 8, 24, 0.92);
+    }
+
+    #music-panel {
+      position: fixed;
+      bottom: 58px;
+      right: 16px;
       z-index: 10;
       display: flex;
-      align-items: center;
+      flex-direction: column;
       gap: 8px;
-      padding: 7px 10px;
+      padding: 10px 12px;
       border: 1px solid rgba(130, 145, 210, 0.55);
-      border-radius: 8px;
-      background: rgba(5, 8, 24, 0.82);
+      border-radius: 10px;
+      background: rgba(5, 8, 24, 0.93);
       color: #c8d0f0;
       font: 12px Georgia, serif;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(6px);
+      transition: opacity 0.18s, transform 0.18s;
+    }
+
+    #music-panel.open {
+      opacity: 1;
+      pointer-events: all;
+      transform: translateY(0);
+    }
+
+    #music-panel label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
     }
 
     #music-volume {
-      width: 92px;
+      width: 88px;
       accent-color: #d7bd62;
     }
 
     #music-toggle {
       border: 0;
       border-radius: 4px;
-      padding: 3px 6px;
+      padding: 3px 7px;
       background: #293b77;
       color: #e0e7ff;
       font: 11px Georgia, serif;
       cursor: pointer;
+      white-space: nowrap;
     }
   </style>
 </head>
 
 <body>
-  <label id="music-control" for="music-volume">
-    <button id="music-toggle" type="button">▶ Activar</button>
-    Música
-    <input id="music-volume" type="range" min="0" max="1" step="0.01" value="0.32" aria-label="Volumen de la música">
-  </label>
+  <div id="music-fab" title="Música">♫</div>
+  <div id="music-panel">
+    <label>
+      <button id="music-toggle" type="button">▶ Activar</button>
+      Música
+    </label>
+    <label>
+      Vol
+      <input id="music-volume" type="range" min="0" max="1" step="0.01" value="0.32" aria-label="Volumen de la música">
+    </label>
+  </div>
   <audio id="game-music" src="music/game-base-soundtrack.mp3" loop autoplay preload="auto"></audio>
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+  <script src="js/GameRecords.js"></script>
+  <script src="js/GamepadSupport.js?v=20260828-controller-v2"></script>
   <script src="js/GameData.js"></script>
-  <script src="js/scenes/StartScene.js"></script>
-  <script src="js/scenes/MenuScene.js"></script>
-  <script src="js/scenes/PedroBalanceScene.js"></script>
-  <script src="js/scenes/PathLightScene.js"></script>
-  <script src="js/scenes/RhythmDefenseScene.js?v=20260827-song-selector"></script>
-  <script src="js/scenes/SearchSheepScene.js"></script>
-  <script src="js/scenes/VerificationScene.js"></script>
+  <script src="js/scenes/StartScene.js?v=20260828-controller-casual-keypad"></script>
+  <script src="js/scenes/MenuScene.js?v=20260828-controller"></script>
+  <script src="js/scenes/CasualHubScene.js?v=20260828-controller-casual-hub"></script>
+  <script src="js/scenes/PedroBalanceScene.js?v=20260828-play-controls"></script>
+  <script src="js/scenes/PathLightScene.js?v=20260828-light-freezes-player"></script>
+  <script src="js/scenes/RhythmDefenseScene.js?v=20260828-visible-scoring-arrows"></script>
+  <script src="js/scenes/SearchSheepScene.js?v=20260828-temporary-extra-heart"></script>
+  <script src="js/scenes/BirdsFlowersScene.js?v=20260828-seed-brush-pointer"></script>
+  <script src="js/scenes/GoodRaceScene.js?v=20260828-directional-boar-attack"></script>
+  <script src="js/scenes/VerificationScene.js?v=20260828-controller-readable-questions"></script>
   <script src="js/scenes/ResultScene.js"></script>
-  <script src="js/main.js"></script>
+  <script src="js/main.js?v=20260828-controller-v2"></script>
   <script>
     window.gameMusicVolume = 0.32;
     window.gameMusic = document.getElementById('game-music');
@@ -88,6 +142,13 @@
       window.gameMusicVolume = Number(event.target.value);
       window.gameMusic.volume = window.gameMusicVolume;
       if (window.activeRhythmMusic) window.activeRhythmMusic.setVolume(window.gameMusicVolume);
+    });
+    // Toggle panel
+    const musicFab = document.getElementById('music-fab');
+    const musicPanel = document.getElementById('music-panel');
+    musicFab.addEventListener('click', () => musicPanel.classList.toggle('open'));
+    document.addEventListener('click', (e) => {
+      if (!musicFab.contains(e.target) && !musicPanel.contains(e.target)) musicPanel.classList.remove('open');
     });
   </script>
 </body>

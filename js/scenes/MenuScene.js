@@ -7,6 +7,7 @@ class MenuScene extends Phaser.Scene {
     this._cardRefs = [];
     this._cardStatus = [];
     this._cardPos = [];
+    this._gamepadCard = 0;
 
     buildMountainBg(this, W, H);
 
@@ -167,6 +168,11 @@ class MenuScene extends Phaser.Scene {
       fontStyle: 'bold',
     }).setOrigin(0.5).setDepth(1);
 
+    // Gold focus ring for gamepad (drawn once, shown/hidden as needed)
+    this._verifyFocusGfx = this.add.graphics().setDepth(2).setVisible(false);
+    this._verifyFocusGfx.lineStyle(7, 0xffd700, 0.22).strokeRoundedRect(W / 2 - bw / 2, by - bh / 2, bw, bh, 10);
+    this._verifyFocusGfx.lineStyle(2, 0xffd700, 0.9).strokeRoundedRect(W / 2 - bw / 2, by - bh / 2, bw, bh, 10);
+
     const zone = this.add.zone(W / 2, by, bw, bh).setInteractive({ useHandCursor: true });
     zone.on('pointerover', () => this._drawVerifyBtn(true));
     zone.on('pointerout', () => this._drawVerifyBtn(false));
@@ -283,6 +289,61 @@ class MenuScene extends Phaser.Scene {
     }
   }
 
+  update() {
+    const pad = GamepadSupport.pad(this);
+    if (this._abandonModal) {
+      if (GamepadSupport.just(this, 'ab-yes', GamepadSupport.button(pad, 0))) {
+        closeAbandonConfirm(this);
+        GameData.reset();
+        this.cameras.main.fadeOut(400, 0, 0, 0);
+        this.time.delayedCall(400, () => this.scene.start('StartScene'));
+      }
+      if (GamepadSupport.just(this, 'ab-no', GamepadSupport.button(pad, 1))) closeAbandonConfirm(this);
+      return;
+    }
+    if (GamepadSupport.just(this, 'ab-open', GamepadSupport.button(pad, 1))) {
+      showAbandonConfirm(this, '¿Volver al inicio?\nSe perderá el avance guardado.', () => {
+        GameData.reset();
+        this.cameras.main.fadeOut(400, 0, 0, 0);
+        this.time.delayedCall(400, () => this.scene.start('StartScene'));
+      });
+      return;
+    }
+    const before = this._gamepadCard;
+
+    if (this._gamepadCard === 6) {
+      // Focused on verification button
+      if (GamepadSupport.just(this, 'menu-up', GamepadSupport.up(pad))) this._gamepadCard = 3;
+      if (GamepadSupport.just(this, 'menu-select', GamepadSupport.button(pad, 0) || GamepadSupport.button(pad, 9))) {
+        if (GameData.allComplete()) {
+          this.cameras.main.fadeOut(400, 0, 0, 0);
+          this.time.delayedCall(400, () => this.scene.start('VerificationScene'));
+        }
+      }
+    } else {
+      if (GamepadSupport.just(this, 'menu-left', GamepadSupport.left(pad))) this._gamepadCard = (this._gamepadCard + 2) % 3 + Math.floor(this._gamepadCard / 3) * 3;
+      if (GamepadSupport.just(this, 'menu-right', GamepadSupport.right(pad))) this._gamepadCard = (this._gamepadCard + 1) % 3 + Math.floor(this._gamepadCard / 3) * 3;
+      if (GamepadSupport.just(this, 'menu-up', GamepadSupport.up(pad))) this._gamepadCard = (this._gamepadCard + 3) % 6;
+      if (GamepadSupport.just(this, 'menu-down', GamepadSupport.down(pad))) {
+        this._gamepadCard = this._gamepadCard >= 3 ? 6 : this._gamepadCard + 3;
+      }
+      if (GamepadSupport.just(this, 'menu-select', GamepadSupport.button(pad, 0) || GamepadSupport.button(pad, 9))) this._selectCard(this._gamepadCard);
+    }
+
+    if (before !== this._gamepadCard) this._focusGamepadCard();
+  }
+
+  _focusGamepadCard() {
+    const CW = 218, CH = 116;
+    const onVerify = this._gamepadCard === 6;
+    GameData.MINIGAMES.forEach((game, index) => {
+      const pos = this._cardPos[index]; this._cardGraphics[index].clear();
+      this._drawCard(this._cardGraphics[index], pos.x, pos.y, CW, CH, game.completed, index === this._gamepadCard);
+    });
+    if (this._verifyFocusGfx) this._verifyFocusGfx.setVisible(onVerify && GameData.allComplete());
+    this._drawVerifyBtn(onVerify);
+  }
+
   _showToast(msg) {
     const W = 800;
     const t = this.add.text(W / 2, 350, msg, {
@@ -316,5 +377,6 @@ class MenuScene extends Phaser.Scene {
         .setColor(mg.completed ? '#50c050' : '#8888b0');
     });
     this._refreshProgress();
+    this._focusGamepadCard();
   }
 }

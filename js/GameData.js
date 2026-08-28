@@ -1,12 +1,15 @@
 // Shared game state — singleton, no Phaser dependency
 const GameData = {
+  // Casual mode is intentionally isolated from campaign completion.
+  playMode: 'story',
+  returnScene: 'MenuScene',
   MINIGAMES: [
     { id: 'luz',   ref: 'Salmos 119:105', scene: 'PathLightScene',    completed: false },
     { id: 'roca',  ref: 'Mateo 7:24–26', scene: 'PedroBalanceScene', completed: false },
     { id: 'armadura', ref: 'Efesios 6:11–13', scene: 'RhythmDefenseScene', completed: false },
     { id: 'oveja', ref: 'Mateo 18:12–14', scene: 'SearchSheepScene', completed: false },
-    { id: 'mini5', ref: 'Mateo 7:10',   scene: null,                 completed: false },
-    { id: 'mini6', ref: 'Mateo 7:11',   scene: null,                 completed: false },
+    { id: 'aves-flores', ref: 'Mateo 6:25–34', scene: 'BirdsFlowersScene', completed: false },
+    { id: 'buena-carrera', ref: 'Hebreos 12:1–2', scene: 'GoodRaceScene', completed: false },
   ],
 
   QUESTIONS: [
@@ -67,11 +70,40 @@ const GameData = {
 
   reset() {
     this.MINIGAMES.forEach(m => m.completed = false);
+    this.playMode = 'story';
+    this.returnScene = 'MenuScene';
     this.shuffleQuestions();
   },
 };
 
 GameData.shuffleQuestions();
+
+// ── Abandon confirmation modal ─────────────────────────────────────
+// Call from any scene's update(). onConfirm fires when player presses ✕ or clicks CONFIRMAR.
+function showAbandonConfirm(scene, message, onConfirm) {
+  if (scene._abandonModal) return;
+  const c = scene.add.container(0, 0).setDepth(70);
+  c.add(scene.add.graphics().fillStyle(0x000000, 0.74).fillRect(0, 0, 800, 600));
+  c.add(scene.add.graphics().fillStyle(0x080d20, 1).fillRoundedRect(180, 195, 440, 210, 14).lineStyle(2, 0x4a4080, 1).strokeRoundedRect(180, 195, 440, 210, 14));
+  c.add(scene.add.text(400, 258, message, { fontFamily: 'Georgia, serif', fontSize: '17px', color: '#c8d0f0', align: 'center', lineSpacing: 5 }).setOrigin(0.5));
+  c.add(scene.add.text(400, 296, '✕ confirmar · ○ cancelar', { fontFamily: 'Georgia, serif', fontSize: '11px', color: '#6070a0' }).setOrigin(0.5));
+  c.add(scene.add.graphics().fillStyle(0x141428, 1).fillRoundedRect(210, 326, 155, 42, 8).lineStyle(1, 0x2a2a50, 1).strokeRoundedRect(210, 326, 155, 42, 8));
+  c.add(scene.add.text(287, 347, 'CANCELAR', { fontFamily: 'Georgia, serif', fontSize: '13px', color: '#8888b0' }).setOrigin(0.5));
+  c.add(scene.add.graphics().fillStyle(0x200808, 1).fillRoundedRect(435, 326, 155, 42, 8).lineStyle(1, 0x603030, 1).strokeRoundedRect(435, 326, 155, 42, 8));
+  c.add(scene.add.text(512, 347, 'CONFIRMAR', { fontFamily: 'Georgia, serif', fontSize: '13px', color: '#c06060', fontStyle: 'bold' }).setOrigin(0.5));
+  scene._abandonModal = c;
+  const cancelZ = scene.add.zone(287, 347, 155, 42).setDepth(72).setInteractive({ useHandCursor: true });
+  const confirmZ = scene.add.zone(512, 347, 155, 42).setDepth(72).setInteractive({ useHandCursor: true });
+  cancelZ.on('pointerdown', () => closeAbandonConfirm(scene));
+  confirmZ.on('pointerdown', () => { closeAbandonConfirm(scene); onConfirm(); });
+  scene._abandonZones = [cancelZ, confirmZ];
+}
+
+function closeAbandonConfirm(scene) {
+  if (scene._abandonModal) { scene._abandonModal.destroy(true); scene._abandonModal = null; }
+  (scene._abandonZones || []).forEach(z => z.destroy());
+  scene._abandonZones = null;
+}
 
 // Shared background helper — call from any scene after textures are loaded
 function buildMountainBg(scene, W, H) {

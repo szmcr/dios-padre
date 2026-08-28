@@ -36,11 +36,17 @@ class PedroBalanceScene extends Phaser.Scene {
   create() {
     const W = 800, H = 600;
 
-    this._balance = 0;
-    this._vel     = 0;
-    this._timer   = 0;
-    this._TARGET  = 12000;  // 12 s
-    this._state   = 'playing';
+    this._fillLevel  = 0.5;   // 0–1: edge of the filling bar
+    this._zoneCenter = 0.5;   // 0–1: center of the moving target zone
+    this._zoneVel    = 1;     // direction: +1 right / -1 left
+    this._zoneSpeed  = 0.13;  // base speed (fraction of bar per second)
+    this._zoneWidth  = 0.22;  // width of zone as fraction of bar
+    this._danger     = 0;     // 0–1: fills when edge is outside zone
+    this._balance    = 0;     // visual only — drives Pedro tilt
+    this._timer      = 0;
+    this._falls      = 0;
+    this._TARGET     = 12000; // 12 s
+    this._state      = 'playing';
 
     // Register Pedro animation (guard against duplicate key on scene restart)
     [
@@ -61,7 +67,7 @@ class PedroBalanceScene extends Phaser.Scene {
 
     this._buildBackground(W, H);
     this._buildPlatform(W, H);
-    this._buildHUD(W);
+    this._buildHUD(W, H);
     this._buildFeedback(W, H);
     this._buildWinPanel(W, H);
     this._buildEscape(W, H);
@@ -155,73 +161,98 @@ class PedroBalanceScene extends Phaser.Scene {
 
   // ── HUD ───────────────────────────────────────────────────────────
 
-  _buildHUD(W) {
-    // Title
-    this.add.text(W / 2, 20, 'MANTÉN EL EQUILIBRIO — 12 SEGUNDOS', {
-      fontSize: '13px',
-      fontFamily: 'Georgia, serif',
-      color: '#605870',
-      fontStyle: 'bold',
-      letterSpacing: 2,
+  _buildHUD(W, H) {
+    this.add.text(W / 2, 18, 'MANTÉN EL EQUILIBRIO — 12 SEGUNDOS', {
+      fontSize: '13px', fontFamily: 'Georgia, serif',
+      color: '#605870', fontStyle: 'bold', letterSpacing: 2,
+    }).setOrigin(0.5);
+    this.add.text(W / 2, 38, 'Mantén ✕ o ESPACIO · borde dentro de la zona dorada', {
+      fontSize: '12px', fontFamily: 'Georgia, serif', color: '#484068',
     }).setOrigin(0.5);
 
-    this.add.text(W / 2, 42, '◄ ← / A / W       D / S / → ►', {
-      fontSize: '13px',
-      fontFamily: 'Georgia, serif',
-      color: '#484068',
-    }).setOrigin(0.5);
+    // ── Zone / fill bar ──
+    const bx = W / 2, bw = 440, bh = 22, br = 11;
+    this._barBX = bx - bw / 2;
+    this._barBW = bw;
+    this._barBY = 57;
+    this._barBH = bh;
 
-    // ── Balance track ──
-    const bx = W / 2, by = 68, bw = 300, bh = 16, br = 8;
-    const track = this.add.graphics();
-    track.fillStyle(0x060410, 1);
-    track.fillRoundedRect(bx - bw / 2, by - bh / 2, bw, bh, br);
+    // Static container (drawn behind dynamic content)
+    const bg = this.add.graphics();
+    bg.fillStyle(0x060410, 1).fillRoundedRect(this._barBX, this._barBY, bw, bh, br);
 
-    // Danger zones (outer 15% each side)
-    const dw = bw * 0.15;
-    track.fillStyle(0x600808, 0.7);
-    track.fillRoundedRect(bx - bw / 2, by - bh / 2, dw, bh, { tl: br, tr: 0, bl: br, br: 0 });
-    track.fillRoundedRect(bx + bw / 2 - dw, by - bh / 2, dw, bh, { tl: 0, tr: br, bl: 0, br: br });
+    // Dynamic: fill bar, zone, edge marker — drawn each frame
+    this._zoneFillGfx = this.add.graphics();
 
-    // Safe-zone center marker
-    track.fillStyle(0x28186a, 0.4);
-    track.fillRect(bx - 12, by - bh / 2, 24, bh);
+    // Static border on top so it always shows cleanly
+    const border = this.add.graphics();
+    border.lineStyle(1, 0x302860, 0.9).strokeRoundedRect(this._barBX, this._barBY, bw, bh, br);
 
-    track.lineStyle(1, 0x302860, 0.8);
-    track.strokeRoundedRect(bx - bw / 2, by - bh / 2, bw, bh, br);
-
-    this._balanceDot = this.add.graphics();
-    this._balTrackX  = bx;
-    this._balTrackR  = bw / 2 - 8; // dot travel radius
+    // ── Danger bar ──
+    const dy = 92, dw = 340, dh = 10;
+    this._dangerBX = W / 2 - dw / 2;
+    this._dangerBW = dw;
+    this._dangerBY = dy - dh / 2;
+    this._dangerBH = dh;
+    const dangerBg = this.add.graphics();
+    dangerBg.fillStyle(0x060410, 1).fillRoundedRect(this._dangerBX, this._dangerBY, dw, dh, 5);
+    dangerBg.lineStyle(1, 0x2a1d60, 0.7).strokeRoundedRect(this._dangerBX, this._dangerBY, dw, dh, 5);
+    this._dangerBarGfx = this.add.graphics();
+    this.add.text(this._dangerBX - 6, dy, 'PELIGRO', {
+      fontSize: '9px', fontFamily: 'Georgia, serif', color: '#5a3030', letterSpacing: 1,
+    }).setOrigin(1, 0.5);
 
     // ── Timer bar ──
-    const ty = 93;
+    const ty = 115;
     const timerBg = this.add.graphics();
-    timerBg.fillStyle(0x060410, 1);
-    timerBg.fillRoundedRect(bx - 180, ty - 7, 360, 14, 7);
-    timerBg.lineStyle(1, 0x2a1d60, 0.7);
-    timerBg.strokeRoundedRect(bx - 180, ty - 7, 360, 14, 7);
-
-    this._timerBar  = this.add.graphics();
-    this._timerBX   = bx - 178;
-    this._timerBY   = ty - 5;
+    timerBg.fillStyle(0x060410, 1).fillRoundedRect(bx - 180, ty - 7, 360, 14, 7);
+    timerBg.lineStyle(1, 0x2a1d60, 0.7).strokeRoundedRect(bx - 180, ty - 7, 360, 14, 7);
+    this._timerBar   = this.add.graphics();
+    this._timerBX    = bx - 178;
+    this._timerBY    = ty - 5;
     this._timerBMaxW = 356;
+
+    this.add.text(W / 2, H - 24, 'PLAY: mantén ✕ para llenar la barra', {
+      fontSize: '11px', fontFamily: 'Georgia, serif', color: '#938ab2',
+    }).setOrigin(0.5);
+    const record = GameRecords.get('pedro-balance');
+    this.add.text(W - 16, 20, `RÉCORD: ${record == null ? '—' : `${record} caída${record === 1 ? '' : 's'}`}`, {
+      fontSize: '11px', fontFamily: 'Georgia, serif', color: '#a9a0c8',
+    }).setOrigin(1, 0);
   }
 
   _refreshHUD() {
-    const W = 800;
+    // ── Zone / fill bar ──
+    this._zoneFillGfx.clear();
+    const bx = this._barBX, by = this._barBY, bw = this._barBW, bh = this._barBH;
+    const half = this._zoneWidth / 2;
+    const inZone = this._fillLevel >= this._zoneCenter - half && this._fillLevel <= this._zoneCenter + half;
 
-    // Balance dot
-    this._balanceDot.clear();
-    const dotX   = this._balTrackX + this._balance * this._balTrackR;
-    const danger  = Math.abs(this._balance) > 0.70;
-    const dotCol  = danger ? 0xff4040 : 0x60b8ff;
-    this._balanceDot.fillStyle(dotCol, 0.25);
-    this._balanceDot.fillCircle(dotX, 68, 12);
-    this._balanceDot.fillStyle(dotCol, 1);
-    this._balanceDot.fillCircle(dotX, 68, 7);
+    // Fill bar (left → edge)
+    const fillW = this._fillLevel * bw;
+    this._zoneFillGfx.fillStyle(inZone ? 0x4488cc : 0x335577, 0.85).fillRect(bx, by, fillW, bh);
 
-    // Timer bar (green → amber as it fills)
+    // Zone (golden moving window)
+    const zoneX = bx + (this._zoneCenter - half) * bw;
+    const zoneW = this._zoneWidth * bw;
+    const zoneCol = inZone ? 0x88cc44 : 0xcc9922;
+    this._zoneFillGfx.fillStyle(zoneCol, 0.32).fillRect(zoneX, by, zoneW, bh);
+    this._zoneFillGfx.lineStyle(2, zoneCol, 0.95).strokeRect(zoneX, by, zoneW, bh);
+
+    // Edge marker (bright tick at fill level)
+    const edgeX = bx + fillW;
+    this._zoneFillGfx.fillStyle(inZone ? 0xffffff : 0xff5050, 1).fillRect(edgeX - 2, by, 4, bh);
+
+    // ── Danger bar ──
+    this._dangerBarGfx.clear();
+    if (this._danger > 0) {
+      const dc = this._danger > 0.65 ? 0xd84040 : this._danger > 0.35 ? 0xd88030 : 0xd8b820;
+      this._dangerBarGfx.fillStyle(dc, 1).fillRoundedRect(
+        this._dangerBX, this._dangerBY, this._dangerBW * this._danger, this._dangerBH, 5
+      );
+    }
+
+    // ── Timer bar (green → amber) ──
     this._timerBar.clear();
     const p = Math.min(this._timer / this._TARGET, 1);
     if (p > 0) {
@@ -231,11 +262,8 @@ class PedroBalanceScene extends Phaser.Scene {
       this._timerBar.fillRoundedRect(this._timerBX, this._timerBY, Math.floor(this._timerBMaxW * p), 10, 5);
     }
 
-    // Character tint: white when safe, red-orange when near edge
-    if (this._pedro) {
-      const danger2 = Math.abs(this._balance) > 0.68;
-      this._pedro.setTint(danger2 ? 0xff8080 : 0xffffff);
-    }
+    // Pedro tint
+    if (this._pedro) this._pedro.setTint(this._danger > 0.55 ? 0xff8080 : 0xffffff);
   }
 
   // ── Feedback text ─────────────────────────────────────────────────
@@ -321,6 +349,9 @@ class PedroBalanceScene extends Phaser.Scene {
     this._winPanel = c;
     this._winZone  = zone;
     this._winZone.setActive(false);
+    this._winFocusGfx = this.add.graphics().setDepth(32).setVisible(false);
+    this._winFocusGfx.lineStyle(7, 0xffd700, 0.22).strokeRoundedRect(bx - 120, by - 20, 240, 40, 8);
+    this._winFocusGfx.lineStyle(2, 0xffd700, 0.9).strokeRoundedRect(bx - 120, by - 20, 240, 40, 8);
   }
 
   // ── Escape link ───────────────────────────────────────────────────
@@ -337,12 +368,10 @@ class PedroBalanceScene extends Phaser.Scene {
   // ── Input ─────────────────────────────────────────────────────────
 
   _setupInput() {
-    this._cursors = this.input.keyboard.createCursorKeys();
-    this._keys    = this.input.keyboard.addKeys({
-      W: Phaser.Input.Keyboard.KeyCodes.W,
-      A: Phaser.Input.Keyboard.KeyCodes.A,
-      S: Phaser.Input.Keyboard.KeyCodes.S,
-      D: Phaser.Input.Keyboard.KeyCodes.D,
+    this._keys = this.input.keyboard.addKeys({
+      SPACE: Phaser.Input.Keyboard.KeyCodes.SPACE,
+      Z:     Phaser.Input.Keyboard.KeyCodes.Z,
+      X:     Phaser.Input.Keyboard.KeyCodes.X,
     });
   }
 
@@ -357,42 +386,64 @@ class PedroBalanceScene extends Phaser.Scene {
   // ── Game loop: harder physics ─────────────────────────────────────
 
   update(time, delta) {
+    const pad = GamepadSupport.pad(this);
+    if (this._abandonModal) {
+      if (GamepadSupport.just(this, 'ab-yes', GamepadSupport.button(pad, 0))) { closeAbandonConfirm(this); this._returnToMenu(); }
+      if (GamepadSupport.just(this, 'ab-no', GamepadSupport.button(pad, 1))) closeAbandonConfirm(this);
+      return;
+    }
+    if (this._state === 'won') {
+      if (GamepadSupport.just(this, 'win-confirm', GamepadSupport.button(pad, 0) || GamepadSupport.button(pad, 9))) this._returnToMenu();
+      return;
+    }
+    if (this._state === 'playing' && GamepadSupport.just(this, 'ab-open', GamepadSupport.button(pad, 1))) {
+      showAbandonConfirm(this, '¿Abandonar y volver al menú?', () => this._returnToMenu());
+      return;
+    }
     if (this._state !== 'playing') return;
 
-    const dt   = delta / 1000;
-    const left  = this._cursors.left.isDown  || this._keys.A.isDown || this._keys.W.isDown;
-    const right = this._cursors.right.isDown || this._keys.D.isDown || this._keys.S.isDown;
+    const dt = delta / 1000;
+    const holdFill = this._keys.SPACE.isDown || this._keys.Z.isDown || this._keys.X.isDown
+                  || GamepadSupport.button(pad, 0);
 
-    // Player correction
-    if (left)  this._vel -= 3.2 * dt;
-    if (right) this._vel += 3.2 * dt;
-
-    // ── Tipping force: unstable equilibrium (key mechanic) ──
-    // The more tilted, the faster it falls further — doing nothing = fall
-    const diff = 1 + (this._timer / this._TARGET) * 0.9;
-    this._vel += this._balance * 2.4 * dt * diff;
-
-    // Random perturbation
-    this._vel += (Math.random() - 0.5) * 4.5 * dt * diff;
-
-    // Occasional wind gust
-    if (Math.random() < 0.035) {
-      this._vel += (Math.random() > 0.5 ? 1 : -1) * Phaser.Math.FloatBetween(0.35, 0.65);
+    // ── Fill / drain ──
+    if (holdFill) {
+      this._fillLevel = Math.min(1, this._fillLevel + 0.50 * dt);
+    } else {
+      this._fillLevel = Math.max(0, this._fillLevel - 0.42 * dt);
     }
 
-    // Minimal damping — balance doesn't self-correct
-    this._vel *= (1 - 1.4 * dt);
-    this._vel  = Phaser.Math.Clamp(this._vel, -1.4, 1.4);
+    // ── Move zone ──
+    const progress = Math.min(this._timer / this._TARGET, 1);
+    const speed = this._zoneSpeed * (1 + progress * 0.8); // gets faster as time passes
+    this._zoneCenter += this._zoneVel * speed * dt;
+    const half = this._zoneWidth / 2;
+    if (this._zoneCenter + half >= 0.96) {
+      this._zoneVel = -1;
+      this._zoneCenter = 0.96 - half;
+      this._zoneSpeed = Phaser.Math.FloatBetween(0.10, 0.20);
+    } else if (this._zoneCenter - half <= 0.04) {
+      this._zoneVel = 1;
+      this._zoneCenter = 0.04 + half;
+      this._zoneSpeed = Phaser.Math.FloatBetween(0.10, 0.20);
+    }
 
-    // Update balance
-    this._balance = Phaser.Math.Clamp(this._balance + this._vel * dt, -1, 1);
+    // ── Danger: fills when edge is out of zone ──
+    const inZone = this._fillLevel >= this._zoneCenter - half && this._fillLevel <= this._zoneCenter + half;
+    if (inZone) {
+      this._danger = Math.max(0, this._danger - 0.28 * dt);
+    } else {
+      this._danger = Math.min(1, this._danger + (0.42 + progress * 0.35) * dt);
+    }
 
-    // ── Visual: rotate pivot ──
-    this._pivot.setAngle(this._balance * 32);
+    // ── Visual: Pedro tilts toward which side the edge is off ──
+    this._balance = Phaser.Math.Clamp((this._fillLevel - this._zoneCenter) * 3.0, -1, 1);
+    this._pivot.setAngle(this._balance * 30);
+
     this._refreshHUD();
 
     // Fall?
-    if (Math.abs(this._balance) >= 0.78) {
+    if (this._danger >= 1) {
       this._triggerFall();
       return;
     }
@@ -409,6 +460,7 @@ class PedroBalanceScene extends Phaser.Scene {
   _triggerFall() {
     if (this._state !== 'playing') return;
     this._state = 'falling';
+    this._falls++;
 
     const dir = this._balance > 0 ? 1 : -1;
     this.cameras.main.shake(300, 0.014);
@@ -432,10 +484,14 @@ class PedroBalanceScene extends Phaser.Scene {
   }
 
   _resetRound() {
-    this._balance = 0;
-    this._vel     = 0;
-    this._timer   = 0;
-    this._state   = 'playing';
+    this._fillLevel  = 0.5;
+    this._zoneCenter = Phaser.Math.FloatBetween(0.28, 0.72);
+    this._zoneVel    = Math.random() > 0.5 ? 1 : -1;
+    this._zoneSpeed  = 0.13;
+    this._danger     = 0;
+    this._balance    = 0;
+    this._timer      = 0;
+    this._state      = 'playing';
 
     // Reset pivot
     this._pivot.setPosition(400, this._pivotY);
@@ -454,7 +510,8 @@ class PedroBalanceScene extends Phaser.Scene {
     if (this._state !== 'playing') return;
     this._state = 'won';
 
-    GameData.MINIGAMES[1].completed = true;
+    if (GameData.playMode !== 'casual') GameData.MINIGAMES[1].completed = true;
+    GameRecords.low('pedro-balance', this._falls);
     this._pedro.clearTint();
     this._pedro.play('pb-joy');
 
@@ -462,6 +519,7 @@ class PedroBalanceScene extends Phaser.Scene {
     this._winPanel.setVisible(true).setAlpha(0);
     this.tweens.add({ targets: this._winPanel, alpha: 1, duration: 600 });
     this._winZone.setActive(true);
+    if (this._winFocusGfx) this._winFocusGfx.setVisible(true);
   }
 
   // ── Return ────────────────────────────────────────────────────────
@@ -470,7 +528,7 @@ class PedroBalanceScene extends Phaser.Scene {
     this.cameras.main.fadeOut(350, 0, 0, 0);
     this.time.delayedCall(350, () => {
       this.scene.stop();
-      this.scene.resume('MenuScene');
+      this.scene.resume(GameData.returnScene || 'MenuScene');
     });
   }
 }

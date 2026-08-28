@@ -4,12 +4,14 @@ class VerificationScene extends Phaser.Scene {
   create() {
     const W = 800, H = 600;
     this._answering = false;
+    this._questionsStarted = false;
+    this._gamepadAnswer = 0;
 
     buildMountainBg(this, W, H);
 
     // Overlay for readability
     const ov = this.add.graphics();
-    ov.fillStyle(0x000000, 0.45);
+    ov.fillStyle(0x000000, 0.68);
     ov.fillRect(0, 0, W, H);
 
     this._buildIntro(W, H);
@@ -85,6 +87,10 @@ class VerificationScene extends Phaser.Scene {
       color: '#a0b0e0', fontStyle: 'bold',
     }).setOrigin(0.5).setDepth(1));
 
+    push(this.add.text(btnX, btnY + 42, 'PLAY: ✕ o OPTIONS para iniciar', {
+      fontSize: '11px', fontFamily: 'Georgia, serif', color: '#b9c8e8', stroke: '#030611', strokeThickness: 3,
+    }).setOrigin(0.5));
+
     const zone = this.add.zone(btnX, btnY, 280, 48).setInteractive({ useHandCursor: true });
     push(zone);
     zone.on('pointerover', () => drawBtn(true));
@@ -93,6 +99,8 @@ class VerificationScene extends Phaser.Scene {
   }
 
   _startQuestions() {
+    if (this._questionsStarted) return;
+    this._questionsStarted = true;
     this._introItems.forEach(o => {
       if (o.setVisible) o.setVisible(false);
       if (o.disableInteractive) o.disableInteractive();
@@ -110,7 +118,7 @@ class VerificationScene extends Phaser.Scene {
     const px = 20, py = 32, pw = 760, ph = 536;
 
     const panel = this.add.graphics();
-    panel.fillStyle(0x080d22, 0.92);
+    panel.fillStyle(0x080d22, 0.98);
     panel.fillRoundedRect(px, py, pw, ph, 14);
     panel.lineStyle(1, 0x1e2860, 1);
     panel.strokeRoundedRect(px, py, pw, ph, 14);
@@ -132,13 +140,17 @@ class VerificationScene extends Phaser.Scene {
     this._questionText = this.add.text(W / 2, py + 140, '', {
       fontSize: '18px', fontFamily: 'Georgia, serif',
       color: '#c0c8e8', align: 'center',
-      wordWrap: { width: pw - 80 }, lineSpacing: 6,
+      wordWrap: { width: pw - 80 }, lineSpacing: 6, stroke: '#030611', strokeThickness: 4,
     }).setOrigin(0.5);
 
     this._optionBtns = [];
     for (let i = 0; i < 4; i++) {
       this._optionBtns.push(this._buildOptionBtn(W, py + 240 + i * 62, i, pw));
     }
+    this._answerFocusGfx = this.add.graphics().setDepth(2);
+    this.add.text(W / 2, py + 500, 'PLAY: cruceta ↑/↓ elegir · ✕ u OPTIONS responder', {
+      fontSize: '11px', fontFamily: 'Georgia, serif', color: '#b9c8e8', stroke: '#030611', strokeThickness: 3,
+    }).setOrigin(0.5);
   }
 
   _buildOptionBtn(W, cy, index, panelW) {
@@ -156,7 +168,7 @@ class VerificationScene extends Phaser.Scene {
     drawBtn(false);
 
     const label = this.add.text(bx - bw / 2 + 20, cy, '', {
-      fontSize: '15px', fontFamily: 'Georgia, serif', color: '#8090c8',
+      fontSize: '15px', fontFamily: 'Georgia, serif', color: '#bfcbea', stroke: '#030611', strokeThickness: 3,
     }).setOrigin(0, 0.5);
 
     const zone = this.add.zone(bx, cy, bw, bh).setInteractive({ useHandCursor: true });
@@ -181,6 +193,21 @@ class VerificationScene extends Phaser.Scene {
       this._optionBtns[i].drawBtn(false);
       this.tweens.add({ targets: this._optionBtns[i].label, alpha: 1, duration: 400, delay: i * 80 });
     });
+    this._gamepadAnswer = 0;
+    this._focusQuestionAnswer();
+  }
+
+  _focusQuestionAnswer() {
+    if (!this._optionBtns || !this._answerFocusGfx) return;
+    this._optionBtns.forEach((button, index) => {
+      const selected = index === this._gamepadAnswer;
+      button.drawBtn(selected);
+      button.label.setColor(selected ? '#fff1ac' : '#bfcbea');
+    });
+    const cy = 32 + 240 + this._gamepadAnswer * 62;
+    this._answerFocusGfx.clear();
+    this._answerFocusGfx.lineStyle(6, 0xffd700, 0.2).strokeRoundedRect(50, cy - 24, 700, 48, 8);
+    this._answerFocusGfx.lineStyle(2, 0xffd700, 0.9).strokeRoundedRect(50, cy - 24, 700, 48, 8);
   }
 
   _answer(optionIndex) {
@@ -240,5 +267,24 @@ class VerificationScene extends Phaser.Scene {
       this.cameras.main.fadeOut(500, 0, 0, 0);
       this.time.delayedCall(500, () => this.scene.start('ResultScene'));
     });
+  }
+
+  update() {
+    const pad = GamepadSupport.pad(this);
+    const confirm = GamepadSupport.just(this, 'verification-confirm', GamepadSupport.button(pad, 0) || GamepadSupport.button(pad, 9));
+    if (!this._questionsStarted) {
+      if (confirm) this._startQuestions();
+      return;
+    }
+    if (!this._answering) return;
+    if (GamepadSupport.just(this, 'verification-up', GamepadSupport.up(pad))) {
+      this._gamepadAnswer = (this._gamepadAnswer + 3) % 4;
+      this._focusQuestionAnswer();
+    }
+    if (GamepadSupport.just(this, 'verification-down', GamepadSupport.down(pad))) {
+      this._gamepadAnswer = (this._gamepadAnswer + 1) % 4;
+      this._focusQuestionAnswer();
+    }
+    if (confirm) this._answer(this._gamepadAnswer);
   }
 }

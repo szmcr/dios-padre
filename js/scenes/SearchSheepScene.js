@@ -1,6 +1,8 @@
 class SearchSheepScene extends Phaser.Scene {
   constructor() { super('SearchSheepScene'); }
 
+  init(data) { this._skipName = !!(data && data.skipName); }
+
   preload() {
     this.load.spritesheet('ss-shepherd', 'sprites/search-sheep/shepard-sprite-sheet.png', { frameWidth: 340, frameHeight: 580 });
     this.load.image('ss-shepherd-idle', 'sprites/search-sheep/shepard-idle.png');
@@ -23,11 +25,11 @@ class SearchSheepScene extends Phaser.Scene {
   create() {
     this._W = 800; this._H = 600; this._WORLD_W = 3600;
     this._phase = 'name'; this._sheepName = this.registry.get('lostSheepName') || '';
-    this._hp = 3; this._invulnUntil = 0; this._shieldUntil = 0; this._enemies = []; this._ropes = []; this._projectiles = []; this._heartPickups = []; this._shieldPickups = []; this._onRope = null;
+    this._hp = 3; this._maxHp = 4; this._extraHp = false; this._invulnUntil = 0; this._shieldUntil = 0; this._enemies = []; this._ropes = []; this._projectiles = []; this._heartPickups = []; this._shieldPickups = []; this._onRope = null;
     this._checkpoint = { x: 120, y: 420 }; this._jumpHoldUntil = 0;
     this._layout = this._createRunLayout();
     this.physics.world.gravity.y = 850;
-    this._buildNameScreen();
+    if (this._skipName) { this._startLevel(); } else { this._buildNameScreen(); }
   }
 
   _buildNameScreen() {
@@ -37,15 +39,20 @@ class SearchSheepScene extends Phaser.Scene {
     // The complete flock makes the missing sheep immediately understandable.
     [[40, 520], [82, 492], [122, 530], [210, 516], [248, 485], [286, 530], [326, 500], [366, 532], [58, 555], [102, 552], [230, 550], [270, 557], [312, 550], [352, 560], [392, 535]]
       .forEach(([x, y]) => this.add.image(x, y, 'ss-sheep').setScale(0.13).setAlpha(0.94));
-    this.add.text(440, 170, 'LA OVEJA PERDIDA', { fontFamily: 'Georgia, serif', fontSize: '29px', fontStyle: 'bold', color: '#f1d77e', letterSpacing: 2 }).setOrigin(0.5);
-    this.add.text(440, 216, 'El rebaño está reunido, pero falta una oveja.', { fontFamily: 'Georgia, serif', fontSize: '14px', color: '#c3d2ef' }).setOrigin(0.5);
-    this.add.text(440, 252, '¿Cómo te llamas?', { fontFamily: 'Georgia, serif', fontSize: '20px', color: '#d7e3ff' }).setOrigin(0.5);
-    this._nameValue = this.add.text(440, 322, this._sheepName || 'Escribe su nombre', { fontFamily: 'Georgia, serif', fontSize: '19px', color: this._sheepName ? '#fff4bf' : '#7f91b8' }).setOrigin(0.5);
-    this.add.graphics().lineStyle(2, 0x829ee5, 1).strokeRoundedRect(270, 292, 340, 58, 10);
-    this.add.text(440, 368, 'Usa el teclado y presiona Enter', { fontFamily: 'Georgia, serif', fontSize: '12px', color: '#aebddb' }).setOrigin(0.5);
-    const start = this.add.graphics().fillStyle(0x254d91, 1).fillRoundedRect(330, 392, 220, 46, 9).lineStyle(1, 0xb8d0ff, 1).strokeRoundedRect(330, 392, 220, 46, 9);
-    this.add.text(440, 415, 'COMENZAR', { fontFamily: 'Georgia, serif', fontSize: '16px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5);
-    const zone = this.add.zone(440, 415, 220, 46).setInteractive({ useHandCursor: true });
+    this.add.text(440, 155, 'LA OVEJA PERDIDA', { fontFamily: 'Georgia, serif', fontSize: '29px', fontStyle: 'bold', color: '#f1d77e', letterSpacing: 2 }).setOrigin(0.5);
+    this.add.text(440, 198, 'El rebaño está reunido, pero falta una oveja.', { fontFamily: 'Georgia, serif', fontSize: '14px', color: '#c3d2ef' }).setOrigin(0.5);
+    this.add.text(440, 232, '¿Cómo te llamas?', { fontFamily: 'Georgia, serif', fontSize: '20px', color: '#d7e3ff' }).setOrigin(0.5);
+    // Controller selector — above the input field so the player sees the letter before it lands
+    this._controllerChars = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ'.split(''); this._controllerCharIndex = 0;
+    this.add.text(440, 258, 'Control: ←/→ letra · ✕ agregar · ○ borrar · OPTIONS confirmar', { fontFamily: 'Georgia, serif', fontSize: '11px', color: '#aebddb' }).setOrigin(0.5);
+    this._controllerLetter = this.add.text(440, 290, 'A', { fontFamily: 'Georgia, serif', fontSize: '28px', fontStyle: 'bold', color: '#fff4bf' }).setOrigin(0.5);
+    // Input field below the letter selector
+    this.add.graphics().lineStyle(2, 0x829ee5, 1).strokeRoundedRect(270, 315, 340, 52, 10);
+    this._nameValue = this.add.text(440, 341, this._sheepName || 'Escribe su nombre', { fontFamily: 'Georgia, serif', fontSize: '19px', color: this._sheepName ? '#fff4bf' : '#7f91b8' }).setOrigin(0.5);
+    this.add.text(440, 383, 'Teclado: escribe y presiona Enter', { fontFamily: 'Georgia, serif', fontSize: '12px', color: '#aebddb' }).setOrigin(0.5);
+    const start = this.add.graphics().fillStyle(0x254d91, 1).fillRoundedRect(330, 408, 220, 46, 9).lineStyle(1, 0xb8d0ff, 1).strokeRoundedRect(330, 408, 220, 46, 9);
+    this.add.text(440, 431, 'COMENZAR', { fontFamily: 'Georgia, serif', fontSize: '16px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5);
+    const zone = this.add.zone(440, 431, 220, 46).setInteractive({ useHandCursor: true });
     zone.on('pointerover', () => start.setAlpha(0.8)); zone.on('pointerout', () => start.setAlpha(1)); zone.on('pointerdown', () => this._confirmName());
     this._nameKeyHandler = event => {
       if (this._phase !== 'name') return;
@@ -70,6 +77,8 @@ class SearchSheepScene extends Phaser.Scene {
   _startLevel() {
     this._phase = 'cinematic'; this._buildTextures(); this._buildValley(); this._buildTerrain(); this._buildDecorations();
     this._buildRopes(); this._buildPlayer(); this._buildHeartPickups(); this._buildShieldPickups(); this._buildSheep(); this._buildEnemies(); this._buildHud(); this._setupInput(); this._buildPanels();
+    this._showHitboxes = false;
+    this._hitboxGfx = null;
     // Platforms are one-way: they catch the shepherd while falling, but never
     // block the climb through their underside.
     this.physics.add.collider(this._player, this._platforms, null, this._canLandOnPlatform, this);
@@ -194,7 +203,7 @@ class SearchSheepScene extends Phaser.Scene {
     // Keep the gameplay body simple and visible from the first frame.
     p.setVisible(true).setActive(true).setAlpha(1).setScale(0.14).setPosition(120, 430);
     p.body.enable = true; p.body.allowGravity = true; p.body.reset(120, 430); p.setVelocity(0, 0).setFrame(0);
-    this._phase = 'playing';
+    this._phase = 'playing'; this._runStartedAt = this.time.now;
     this.time.delayedCall(350, () => {
       if (this._phase !== 'playing') return;
       const bubble = this.add.graphics().setDepth(20).fillStyle(0xfff8dd, 0.96).fillRoundedRect(76, 300, 255, 60, 14).lineStyle(2, 0x6c5738, 1).strokeRoundedRect(76, 300, 255, 60, 14);
@@ -221,7 +230,7 @@ class SearchSheepScene extends Phaser.Scene {
     ];
     // Hearts are a rare aid, not a repeated resource on every attempt.
     const roll = Math.random();
-    const count = roll < 0.15 ? 2 : roll < 0.60 ? 1 : 0;
+    const count = roll < 0.30 ? 1 : 0;
     Phaser.Utils.Array.Shuffle(candidates).slice(0, count).forEach(point => {
       const heart = this.physics.add.staticImage(point.x, point.y, 'ss-heart-pickup').setScale(0.78).setDepth(10).refreshBody();
       this.physics.add.overlap(this._player, heart, () => this._collectHeart(heart), null, this);
@@ -232,14 +241,14 @@ class SearchSheepScene extends Phaser.Scene {
 
   _collectHeart(heart) {
     if (!heart.active) return;
-    heart.disableBody(true, true); this._hp = Math.min(3, this._hp + 1); this._drawHearts();
+    heart.disableBody(true, true); if (this._hp < 3) this._hp++; else if (!this._extraHp) { this._extraHp = true; this._hp = 4; } this._drawHearts();
     this.cameras.main.flash(100, 255, 120, 130);
   }
 
   _buildShieldPickups() {
     const l = this._layout;
     // A shield appears in roughly one of every five runs, on a reachable route.
-    if (Math.random() >= 0.20) return;
+    if (Math.random() >= 0.12) return;
     const point = Phaser.Utils.Array.GetRandom([
       { x: 920, y: l.firstBridgeY - 20 }, { x: 2040, y: l.shelfY - 22 },
       { x: 2540, y: l.bridgeTwoY - 20 }, { x: 3150, y: l.upperY - 22 },
@@ -266,8 +275,8 @@ class SearchSheepScene extends Phaser.Scene {
       { x: 3200, y: l.upperY - 70, a: 3100, b: 3280 },
     ].forEach(def => {
       const sprite = this.physics.add.sprite(def.x, def.y, 'ss-wraith-000').setScale(0.12).setDepth(7).play('ss-wraith-walk');
-      sprite.body.setSize(280, 300, true); sprite.setVelocityX(55);
-      this._enemies.push({ sprite, ...def, dir: 1, nextAttack: this.time.now + Phaser.Math.Between(2800, 5200) });
+      sprite.body.setSize(280, 300, true); sprite.setVelocityX(70);
+      this._enemies.push({ sprite, ...def, dir: 1, nextAttack: this.time.now + Phaser.Math.Between(1900, 3700) });
     });
     const effects = { fire: 4, gas: 8, magic: 8, earth: 8, poison: 6 };
     Object.entries(effects).forEach(([name, frames]) => {
@@ -281,11 +290,14 @@ class SearchSheepScene extends Phaser.Scene {
     this.add.text(400, 18, `Busca a ${this._sheepName}, la oveja perdida`, { fontFamily: 'Georgia, serif', fontSize: '15px', color: '#f2dda0', stroke: '#172235', strokeThickness: 3 }).setOrigin(0.5).setScrollFactor(0).setDepth(30);
     this.add.text(16, 584, 'A/D o ←/→ mover · W/S o ↑/↓ cuerda · S/↓ agachar · W/↑/Espacio saltar', { fontFamily: 'Georgia, serif', fontSize: '11px', color: '#d5dcf0' }).setScrollFactor(0).setDepth(30);
     this._shieldText = this.add.text(778, 22, '', { fontFamily: 'Georgia, serif', fontSize: '12px', color: '#b8e8ff' }).setOrigin(1, 0).setScrollFactor(0).setDepth(30);
+    const record = GameRecords.get('search-sheep');
+    this.add.text(778, 42, `RÉCORD: ${record == null ? '—' : `${record.toFixed(1)} s`}`, { fontFamily: 'Georgia, serif', fontSize: '12px', color: '#b8e8ff' }).setOrigin(1, 0).setScrollFactor(0).setDepth(30);
     const leave = this.add.text(784, 584, '← Abandonar', { fontFamily: 'Georgia, serif', fontSize: '12px', color: '#d5dcf0' }).setOrigin(1, 1).setScrollFactor(0).setDepth(30).setInteractive({ useHandCursor: true });
     leave.on('pointerdown', () => this._returnToMenu());
+    this.add.text(400, 562, 'PLAY: stick/cruceta mover · ✕ saltar · ○ borrar nombre · OPTIONS confirmar', { fontFamily: 'Georgia, serif', fontSize: '11px', color: '#d5dcf0' }).setOrigin(0.5).setScrollFactor(0).setDepth(30);
   }
 
-  _drawHearts() { this._heartGfx.clear(); for (let i = 0; i < 3; i++) this._heartGfx.fillStyle(i < this._hp ? 0xe65d5d : 0x40506b, 1).fillCircle(22 + i * 27, 22, 10).lineStyle(1, 0xffaaaa, 0.8).strokeCircle(22 + i * 27, 22, 10); }
+  _drawHearts() { this._heartGfx.clear(); const visibleHearts = 3 + (this._extraHp ? 1 : 0); for (let i = 0; i < visibleHearts; i++) this._heartGfx.fillStyle(i < this._hp ? 0xe65d5d : 0x40506b, 1).fillCircle(22 + i * 27, 22, 10).lineStyle(1, 0xffaaaa, 0.8).strokeCircle(22 + i * 27, 22, 10); }
   _setupInput() { this._cursors = this.input.keyboard.createCursorKeys(); this._keys = this.input.keyboard.addKeys({ A: 65, D: 68, W: 87, S: 83 }); }
 
   _canLandOnPlatform(player, platform) {
@@ -311,19 +323,25 @@ class SearchSheepScene extends Phaser.Scene {
 
   _buildPanels() {
     this._winPanel = this._panel(`${this._sheepName.toUpperCase()} ENCONTRADA`, `Encontraste a ${this._sheepName}.\n\n“No es la voluntad de vuestro Padre\nque se pierda uno de estos pequeños.”\n\nMateo 18:12–14`, '#f1d77e', 'VOLVER AL MENÚ', () => this._returnToMenu());
-    this._deathPanel = this._panel('INTÉNTALO DE NUEVO', 'La oveja aún necesita que vuelvas a buscarla.', '#ed8585', 'REINTENTAR', () => this.scene.restart());
+    this._deathPanel = this._panel('INTÉNTALO DE NUEVO', 'La oveja aún necesita que vuelvas a buscarla.', '#ed8585', 'REINTENTAR', () => this.scene.restart({ skipName: true }));
   }
 
   _launchAttack(enemy) {
     const source = enemy.sprite;
+    if (enemy.dead || !source.active || this._phase !== 'playing') return;
+    enemy.windingUp = false;
     const types = ['fire', 'gas', 'magic', 'earth', 'poison'];
     const type = types[(enemy.attackIndex || 0) % types.length];
     enemy.attackIndex = (enemy.attackIndex || 0) + 1;
     const projectile = this.physics.add.sprite(source.x, source.y - 12, `ss-attack-${type}`).setScale(1.08).setDepth(12).play(`ss-${type}-cast`);
     projectile.body.allowGravity = false;
+    // The effects have transparent padding; collide with their visible center, not the square frame.
+    const hitRadius = { fire: 8, gas: 20, magic: 16, earth: 10, poison: 13 }[type];
+    const frameCenter = 36;
+    projectile.body.setCircle(hitRadius, frameCenter - hitRadius, frameCenter - hitRadius);
     const dx = this._player.x - source.x, dy = this._player.y - source.y;
     const length = Math.max(1, Math.hypot(dx, dy));
-    projectile.setVelocity(dx / length * 260, dy / length * 260).setFlipX(dx < 0);
+    projectile.setVelocity(dx / length * 310, dy / length * 310).setFlipX(dx < 0);
     projectile.expiresAt = this.time.now + 2600;
     this.physics.add.overlap(this._player, projectile, () => {
       if (projectile.active) { this._takeDamage(projectile); projectile.destroy(); }
@@ -331,8 +349,23 @@ class SearchSheepScene extends Phaser.Scene {
     this._projectiles.push(projectile);
   }
 
+  _telegraphAttack(enemy) {
+    const source = enemy.sprite;
+    enemy.windingUp = true;
+    enemy.resumeVelocityX = source.body.velocity.x;
+    source.setVelocityX(0).setTint(0xffb84f);
+    enemy.chargeTween = this.tweens.add({ targets: source, scaleX: 0.145, scaleY: 0.145, duration: 280, yoyo: true, repeat: 1, ease: 'Sine.inOut' });
+    this.time.delayedCall(460, () => {
+      if (enemy.dead || !source.active) return;
+      source.clearTint().setScale(0.12).setVelocityX(enemy.resumeVelocityX || 70);
+      enemy.chargeTween = null;
+      this._launchAttack(enemy);
+    });
+  }
+
   _killEnemy(enemy) {
     enemy.dead = true;
+    if (enemy.chargeTween) enemy.chargeTween.stop();
     enemy.sprite.setVelocity(0, 0);
     enemy.sprite.body.enable = false;
     this.tweens.add({
@@ -350,14 +383,45 @@ class SearchSheepScene extends Phaser.Scene {
     c.add(this.add.text(400, 210, title, { fontFamily: 'Georgia, serif', fontSize: '25px', fontStyle: 'bold', color }).setOrigin(0.5));
     c.add(this.add.text(400, 290, body, { fontFamily: 'Georgia, serif', fontSize: '16px', color: '#d5def2', align: 'center', lineSpacing: 7 }).setOrigin(0.5));
     c.add(this.add.graphics().fillStyle(0x294e91, 1).fillRoundedRect(280, 370, 240, 42, 8)); c.add(this.add.text(400, 391, label, { fontFamily: 'Georgia, serif', fontSize: '14px', color: '#ffffff' }).setOrigin(0.5));
+    const focusGfx = this.add.graphics().setScrollFactor(0);
+    focusGfx.lineStyle(7, 0xffd700, 0.22).strokeRoundedRect(280, 370, 240, 42, 8);
+    focusGfx.lineStyle(2, 0xffd700, 0.9).strokeRoundedRect(280, 370, 240, 42, 8);
+    c.add(focusGfx);
     const zone = this.add.zone(400, 391, 240, 42).setScrollFactor(0).setDepth(51).setInteractive({ useHandCursor: true });
     zone.on('pointerdown', action); zone.disableInteractive(); c._buttonZone = zone; return c;
   }
 
   update(time) {
+    const pad = GamepadSupport.pad(this);
+    if (this._abandonModal) {
+      if (GamepadSupport.just(this, 'ab-yes', GamepadSupport.button(pad, 0))) { closeAbandonConfirm(this); this._returnToMenu(); }
+      if (GamepadSupport.just(this, 'ab-no', GamepadSupport.button(pad, 1))) closeAbandonConfirm(this);
+      return;
+    }
+    if (this._phase === 'playing' && GamepadSupport.just(this, 'ab-open', GamepadSupport.button(pad, 1))) {
+      showAbandonConfirm(this, '¿Abandonar y volver al menú?', () => this._returnToMenu());
+      return;
+    }
+    if (this._phase === 'name') {
+      if (GamepadSupport.just(this, 'name-left', GamepadSupport.left(pad))) this._controllerCharIndex = (this._controllerCharIndex + this._controllerChars.length - 1) % this._controllerChars.length;
+      if (GamepadSupport.just(this, 'name-right', GamepadSupport.right(pad))) this._controllerCharIndex = (this._controllerCharIndex + 1) % this._controllerChars.length;
+      if (this._controllerLetter) this._controllerLetter.setText(this._controllerChars[this._controllerCharIndex]);
+      if (GamepadSupport.just(this, 'name-add', GamepadSupport.button(pad, 0)) && this._sheepName.length < 18) { this._sheepName += this._controllerChars[this._controllerCharIndex]; this._nameValue.setText(this._sheepName).setColor('#fff4bf'); }
+      if (GamepadSupport.just(this, 'name-back', GamepadSupport.button(pad, 1))) { this._sheepName = this._sheepName.slice(0, -1); this._nameValue.setText(this._sheepName || 'Escribe su nombre').setColor(this._sheepName ? '#fff4bf' : '#7f91b8'); }
+      if (GamepadSupport.just(this, 'name-start', GamepadSupport.button(pad, 9))) this._confirmName();
+      return;
+    }
+    if (this._phase === 'dead') {
+      if (GamepadSupport.just(this, 'dead-retry', GamepadSupport.button(pad, 0) || GamepadSupport.button(pad, 9))) this.scene.restart({ skipName: true });
+      return;
+    }
+    if (this._phase === 'won') {
+      if (GamepadSupport.just(this, 'won-menu', GamepadSupport.button(pad, 0) || GamepadSupport.button(pad, 9))) this._returnToMenu();
+      return;
+    }
     if (this._phase !== 'playing') return;
-    const p = this._player, body = p.body, left = this._cursors.left.isDown || this._keys.A.isDown, right = this._cursors.right.isDown || this._keys.D.isDown;
-    const up = this._cursors.up.isDown || this._keys.W.isDown, down = this._cursors.down.isDown || this._keys.S.isDown;
+    const p = this._player, body = p.body, left = this._cursors.left.isDown || this._keys.A.isDown || GamepadSupport.left(pad), right = this._cursors.right.isDown || this._keys.D.isDown || GamepadSupport.right(pad);
+    const up = this._cursors.up.isDown || this._keys.W.isDown || GamepadSupport.up(pad), down = this._cursors.down.isDown || this._keys.S.isDown || GamepadSupport.down(pad);
     const rope = this._ropes.find(r => Math.abs(p.x - r.x) < 24 && p.y > r.top - 16 && p.y < r.bottom + 16);
     if (rope && (up || down || this._onRope)) {
       this._setCrouch(false);
@@ -369,8 +433,8 @@ class SearchSheepScene extends Phaser.Scene {
       this._setCrouch(crouch);
       const speed = crouch ? 125 : 230;
       if (left) { p.setVelocityX(-speed); p.setFlipX(true); } else if (right) { p.setVelocityX(speed); p.setFlipX(false); } else p.setVelocityX(0);
-      const jump = Phaser.Input.Keyboard.JustDown(this._cursors.up) || Phaser.Input.Keyboard.JustDown(this._cursors.space) || Phaser.Input.Keyboard.JustDown(this._keys.W);
-      const jumpHeld = up || this._cursors.space.isDown;
+      const jump = Phaser.Input.Keyboard.JustDown(this._cursors.up) || Phaser.Input.Keyboard.JustDown(this._cursors.space) || Phaser.Input.Keyboard.JustDown(this._keys.W) || GamepadSupport.just(this, 'sheep-jump', GamepadSupport.button(pad, 0));
+      const jumpHeld = up || this._cursors.space.isDown || GamepadSupport.button(pad, 0);
       // Hollow-Knight-style variable jump: a tap hops low, holding the key
       // briefly counters gravity and reaches the full platforming height.
       if (jump && body.blocked.down && !crouch) {
@@ -384,12 +448,12 @@ class SearchSheepScene extends Phaser.Scene {
     const camView = this.cameras.main.worldView;
     this._enemies.forEach(e => {
       if (e.dead) return;
-      if (e.sprite.x <= e.a) { e.sprite.setVelocityX(55); e.sprite.setFlipX(false); }
-      if (e.sprite.x >= e.b) { e.sprite.setVelocityX(-55); e.sprite.setFlipX(true); }
+      if (e.sprite.x <= e.a) { e.sprite.setVelocityX(70); e.sprite.setFlipX(false); }
+      if (e.sprite.x >= e.b) { e.sprite.setVelocityX(-70); e.sprite.setFlipX(true); }
       const inCamView = e.sprite.x >= camView.x - 80 && e.sprite.x <= camView.right + 80;
       const closeEnough = inCamView && Math.abs(e.sprite.x - p.x) < 520 && Math.abs(e.sprite.y - p.y) < 210;
-      if (closeEnough && this.time.now >= e.nextAttack) {
-        this._launchAttack(e); e.nextAttack = this.time.now + Phaser.Math.Between(4200, 6500);
+      if (closeEnough && !e.windingUp && this.time.now >= e.nextAttack) {
+        this._telegraphAttack(e); e.nextAttack = this.time.now + Phaser.Math.Between(3100, 5000);
       }
     });
     this._projectiles = this._projectiles.filter(projectile => {
@@ -399,6 +463,7 @@ class SearchSheepScene extends Phaser.Scene {
       }
       return true;
     });
+    this._drawHitboxes();
     if (p.x > 1050) this._checkpoint = { x: 1060, y: 420 }; if (p.x > 1780) this._checkpoint = { x: 1800, y: 430 }; if (p.x > 2720) this._checkpoint = { x: 2740, y: 430 };
     if (p.y > 640) { this._takeDamage(); this._respawn(); }
     this._water.tilePositionX += 0.7; this._water2.tilePositionX += 0.7;
@@ -406,10 +471,23 @@ class SearchSheepScene extends Phaser.Scene {
   }
 
   _respawn() { this._player.setPosition(this._checkpoint.x, this._checkpoint.y).setVelocity(0, 0); }
+  _drawHitboxes() {
+    if (!this._hitboxGfx) return;
+    this._hitboxGfx.clear();
+    if (!this._showHitboxes) return;
+    const playerBody = this._player && this._player.body;
+    if (playerBody) this._hitboxGfx.lineStyle(2, 0x55eaff, 0.95).strokeRect(playerBody.x, playerBody.y, playerBody.width, playerBody.height);
+    this._projectiles.forEach(projectile => {
+      if (!projectile.active || !projectile.body) return;
+      const body = projectile.body;
+      if (body.isCircle) this._hitboxGfx.lineStyle(2, 0xff5f69, 0.95).strokeCircle(body.center.x, body.center.y, body.radius);
+      else this._hitboxGfx.lineStyle(2, 0xff5f69, 0.95).strokeRect(body.x, body.y, body.width, body.height);
+    });
+  }
   _takeDamage(from) {
     if (this.time.now < this._invulnUntil || this._phase !== 'playing') return;
     if (this.time.now < this._shieldUntil) { this.cameras.main.flash(80, 100, 205, 255); return; }
-    this._hp--; this._invulnUntil = this.time.now + 1400; this._drawHearts(); this.cameras.main.shake(160, 0.009);
+    this._hp--; if (this._extraHp && this._hp <= 3) this._extraHp = false; this._invulnUntil = this.time.now + 1400; this._drawHearts(); this.cameras.main.shake(160, 0.009);
     if (from) this._player.setVelocity(this._player.x < from.x ? -210 : 210, -280);
     this.tweens.add({ targets: this._player, alpha: 0.25, duration: 90, yoyo: true, repeat: 6, onComplete: () => this._player.setAlpha(1) });
     if (this._hp <= 0) {
@@ -429,6 +507,6 @@ class SearchSheepScene extends Phaser.Scene {
       });
     }
   }
-  _win() { if (this._phase !== 'playing') return; this._phase = 'won'; GameData.MINIGAMES[3].completed = true; this._player.setVelocity(0, 0); this.cameras.main.flash(500, 255, 244, 150); this._winPanel.setVisible(true).setAlpha(0); this._winPanel._buttonZone.setInteractive({ useHandCursor: true }); this.tweens.add({ targets: this._winPanel, alpha: 1, duration: 450 }); }
-  _returnToMenu() { this.cameras.main.fadeOut(300, 0, 0, 0); this.time.delayedCall(300, () => { this.scene.stop(); this.scene.resume('MenuScene'); }); }
+  _win() { if (this._phase !== 'playing') return; this._phase = 'won'; const seconds = (this.time.now - this._runStartedAt) / 1000; GameRecords.low('search-sheep', seconds); if (GameData.playMode !== 'casual') GameData.MINIGAMES[3].completed = true; this._player.setVelocity(0, 0); this.cameras.main.flash(500, 255, 244, 150); this._winPanel.setVisible(true).setAlpha(0); this._winPanel._buttonZone.setInteractive({ useHandCursor: true }); this.tweens.add({ targets: this._winPanel, alpha: 1, duration: 450 }); }
+  _returnToMenu() { this.cameras.main.fadeOut(300, 0, 0, 0); this.time.delayedCall(300, () => { this.scene.stop(); this.scene.resume(GameData.returnScene || 'MenuScene'); }); }
 }
